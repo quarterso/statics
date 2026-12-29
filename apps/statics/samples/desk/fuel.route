@@ -1,0 +1,12 @@
+statics route 1
+outside diameter = 10 mm
+bend radius = 25 mm
+min bend radius = 20 mm
+min straight = 15 mm
+min clearance = 5 mm
+point = 0 mm; 0 mm; 0 mm
+point = 200 mm; 0 mm; 0 mm
+point = 200 mm; 150 mm; 0 mm
+point = 200 mm; 150 mm; 100 mm
+keep out = bracket; 120 mm; 30 mm; -20 mm; 170 mm; 90 mm; 20 mm
+end of the route

@@ -1,0 +1,32 @@
+Statics check sheet 1
+
+title = Closing spring of a flap
+company =
+by =
+material =
+source =
+E =
+yield =
+density =
+poisson =
+the same every way =
+
+[Torsion spring]
+name = Closing spring, 1.5 mm wire
+from = Made up for this sample. The strength is an example, and not of a real wire
+Wire diameter [d] = 1.5 mm
+Mean coil diameter [dm] = 12 mm
+Coils of the body, with the part of a turn between the legs [n] = 5.25
+First leg, from the body to its load, 0 for none [l1] = 25 mm
+Second leg, from the body to its load, 0 for none [l2] = 25 mm
+Largest moment: the force times its distance from the middle of the coils [m] = 300 N·mm
+What the load does to the coils [way] = Winds them tighter
+Diameter of the pin inside (optional) [pin] = 9 mm
+Elastic modulus of the wire, E [e] = 200 GPa
+Kind of wire [wire] = Music wire or cold-drawn carbon steel
+Tensile strength of the wire at this diameter, from its data sheet (optional) [su] = 1800 MPa
+Safety factor, bending in the wire (min) [limit strength] = 1.3
+Angle of twist under load, degrees (max) [limit turn] = 90
+Clearance between coils and pin under load (min) [limit clear] = 0.5 mm
+
+end of the sheet

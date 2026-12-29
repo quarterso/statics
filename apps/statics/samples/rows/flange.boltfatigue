@@ -1,0 +1,12 @@
+statics bolt fatigue 1
+title = head bolt
+stress area = 58 mm^2
+preload = 25 kN
+joint factor = 0.25
+load max = 12 kN
+load min = 2 kN
+ultimate strength = 830 MPa
+endurance strength = 129 MPa
+proof strength = 600 MPa
+required factor = 1.5
+end of the bolt

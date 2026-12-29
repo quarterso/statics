@@ -1,0 +1,13 @@
+statics belt 1
+kind = chain
+pitch = 15.875 mm
+small sprocket teeth = 19
+large sprocket teeth = 57
+centre distance = 500 mm
+small sprocket speed = 400 rpm
+power = 3 kW
+breaking load = 22.2 kN
+mass per length = 1 kg/m
+required factor = 9
+speed ripple limit = 2 %
+end of the belt

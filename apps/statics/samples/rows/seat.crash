@@ -1,0 +1,18 @@
+statics crash loads 1
+title = invented galley box
+mass = box: mass 60 kg, x 0 mm, y 0 mm, z 200 mm
+mass = contents: mass 40 kg, x 0 mm, y 0 mm, z 450 mm
+attachment = A: x 200 mm, y 150 mm, z 0 mm, tension 8 kN, shear 10 kN
+attachment = B: x 200 mm, y -150 mm, z 0 mm, tension 8 kN, shear 10 kN
+attachment = C: x -200 mm, y 150 mm, z 0 mm, tension 8 kN, shear 10 kN
+attachment = D: x -200 mm, y -150 mm, z 0 mm, tension 8 kN, shear 10 kN
+structure side = -z
+load case = forward: 9 0 0
+load case = aft: -1.5 0 0
+load case = left: 0 3 0
+load case = right: 0 -3 0
+load case = up: 0 0 3
+load case = down: 0 0 -6
+load source = made-up list, set by the person who types it
+fitting factor = 1.33
+end of the crash loads

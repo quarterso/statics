@@ -1,0 +1,15 @@
+statics structure 1
+title = invented wing with a body in its middle, free in flight
+material = al: modulus 72 GPa, poisson 0.33, density 2800 kg/m3
+node = left: 0 m; -5 m; 0 m
+node = middle: 0 m; 0 m; 0 m
+node = right: 0 m; 5 m; 0 m
+beam = left wing: from middle, to left, of al, area 3000 mm2, iy 4e7 mm4, iz 9e7 mm4, torsion 5e7 mm4, up z
+beam = right wing: from middle, to right, of al, area 3000 mm2, iy 4e7 mm4, iz 9e7 mm4, torsion 5e7 mm4, up z
+mass = body: node middle, mass 200 kg
+modes = 10
+divide beams = 4
+least frequency = 12 Hz
+keep from = propeller: at 40 Hz, by 20 percent
+complete to = 80 Hz
+end of the structure

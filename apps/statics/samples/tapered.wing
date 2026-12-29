@@ -1,0 +1,12 @@
+Statics wing 1
+aircraft mass = 1200 kg
+load factor = 3.8
+lift = schrenk
+dynamic pressure = 3000 Pa
+station = 0 m: chord 1.6 m, mass 14 kg/m, ac 0.4 m, axis 0.6 m, cg 0.7 m, cm0 -0.05
+station = 2.5 m: chord 1.2 m, mass 10.5 kg/m, ac 0.4 m, axis 0.6 m, cg 0.7 m, cm0 -0.05
+station = 5 m: chord 0.8 m, mass 7 kg/m, ac 0.4 m, axis 0.6 m, cg 0.7 m, cm0 -0.05
+point mass = tank: mass 40 kg, at 2 m, x 0.9 m
+safety factor = 1.5
+allowable bending = at 0 m: 60 kN·m
+end of the wing

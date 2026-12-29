@@ -1,0 +1,29 @@
+statics diagonal 1
+title = invented spar
+ultimate shear = 40 kN
+ultimate bending moment = 20 kNm
+web thickness = 1 mm
+web height = 400 mm
+upright spacing = 200 mm
+critical shear stress = 10 MPa
+critical shear source = made up for this sample
+modulus = 72 GPa
+poisson ratio = 0.33
+web ultimate strength = 430 MPa
+web shear strength = 250 MPa
+hole factor = 0.75
+uprights = one side
+upright area = 120 mm2
+upright eccentricity = 8 mm
+upright radius of gyration = 8 mm
+upright thickness = 2 mm
+upright yield strength = 270 MPa
+upright proportional limit = 200 MPa
+upright stress ratio = 1.2
+crippling constant = 26
+flange area = 500 mm2
+compression flange inertia = 40000 mm4
+tension flange inertia = 40000 mm4
+flange fibre distance = 12 mm
+flange allowable stress = 300 MPa
+end of the web

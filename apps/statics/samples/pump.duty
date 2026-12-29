@@ -1,0 +1,19 @@
+Statics operating 1
+# An invented pump and an invented loop, for trying `statics operating`.
+title = invented pump on an invented loop
+device point = 0 m3/h, 42 m
+device point = 10 m3/h, 40 m
+device point = 20 m3/h, 36 m
+device point = 30 m3/h, 30 m
+device point = 40 m3/h, 21 m
+device point = 50 m3/h, 9 m
+system static head = 10 m
+system loss = 8 m at 20 m3/h
+flow at least = 28 m3/h
+flow at most = 35 m3/h
+npsh available = 6 m
+npsh required point = 10 m3/h, 1.5 m
+npsh required point = 30 m3/h, 2.5 m
+npsh required point = 50 m3/h, 5.0 m
+npsh margin = 0.5 m
+end of the duty

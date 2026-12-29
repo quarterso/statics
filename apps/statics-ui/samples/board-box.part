@@ -1,0 +1,64 @@
+name = "Box for a board"
+material = "PETG, printed, in its layers"
+
+[values]
+long = "70 mm"
+wide = "45 mm"
+high = "22 mm"
+wall = "2 mm"
+
+[[step]]
+name = "Block"
+do = "extrude"
+on = "ground"
+by = "high"
+shape = [{ rect = ["long", "wide"], corner = "6 mm" }]
+
+[[step]]
+name = "Foot"
+do = "fillet"
+by = "1.5 mm"
+edges = ["Block.bottom & Block.side 1"]
+
+[[step]]
+name = "Inside"
+do = "shell"
+wall = "wall"
+open = ["Block.top"]
+
+[[step]]
+name = "Plug"
+do = "cut"
+on = "Block.side 2"
+by = "wall + 1 mm"
+shape = [{ slot = ["12 mm", "6 mm"], at = ["0", "-2 mm"] }]
+
+[[step]]
+name = "Standoff"
+do = "extrude"
+on = "ground"
+lift = "wall / 2"
+by = "6 mm"
+shape = [{ circle = "6 mm", at = ["long / 2 - 9 mm", "wide / 2 - 9 mm"] }, { circle = "2.5 mm", at = ["long / 2 - 9 mm", "wide / 2 - 9 mm"], hole = true }]
+
+[[step]]
+name = "Standoff row"
+do = "pattern"
+count = "2"
+steps = ["Standoff"]
+along = ["18 mm - long", "", ""]
+
+[[step]]
+name = "Standoff other"
+do = "extrude"
+on = "ground"
+lift = "wall / 2"
+by = "6 mm"
+shape = [{ circle = "6 mm", at = ["long / 2 - 9 mm", "9 mm - wide / 2"] }, { circle = "2.5 mm", at = ["long / 2 - 9 mm", "9 mm - wide / 2"], hole = true }]
+
+[[step]]
+name = "Other row"
+do = "pattern"
+count = "2"
+steps = ["Standoff other"]
+along = ["18 mm - long", "", ""]

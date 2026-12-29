@@ -1,0 +1,28 @@
+statics ground loads 1
+title = invented jet
+landing weight = 60000 kg
+takeoff weight = 72000 kg
+ramp weight = 72500 kg
+wheel base = 15 m
+track = 7 m
+cg height = 3 m
+cg ahead of main forward = 2 m
+cg ahead of main aft = 1 m
+strut stroke = 400 mm
+strut efficiency = 0.8
+tyre deflection = 120 mm
+tyre efficiency = 0.45
+unsprung mass of a main gear = 900 kg
+dynamic response factor = 2
+taxi load factor = 1.7
+taxi load factor source = invented roughness study
+pivot arm = 0.6 m
+main gear vertical limit = 700 kN
+main gear drag limit = 320 kN
+main gear side limit = 260 kN
+main gear torque limit = 200 kNm
+nose gear vertical limit = 270 kN
+nose gear drag limit = 120 kN
+nose gear side limit = 80 kN
+other cases shown in = invented report 7
+end of the ground loads

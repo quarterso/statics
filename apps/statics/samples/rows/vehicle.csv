@@ -1,0 +1,5 @@
+item,qty,mass (kg),x (mm),y (mm),z (mm),ixx (kg*m2),iyy (kg*m2),izz (kg*m2),ixy (kg*m2),ixz (kg*m2),iyz (kg*m2)
+frame,1,100,0,0,0,10,20,25,1,0,0
+battery,1,50,1000,200,-100,1,2,2.5,0,0,0
+wheel,2,10,-500,0,300,0.2,0.3,0.2,0,0,0
+end of the items

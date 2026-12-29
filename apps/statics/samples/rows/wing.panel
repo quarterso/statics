@@ -1,0 +1,24 @@
+statics stiffened panel 1
+title = invented upper skin
+compression line load = 200 N/mm
+skin thickness = 2 mm
+stringer pitch = 120 mm
+modulus = 72 GPa
+poisson ratio = 0.33
+compression yield = 450 MPa
+skin buckling factor = 4
+skin may buckle = yes
+stringer area = 160 mm2
+stringer inertia = 24000 mm4
+stringer centroid = 16 mm
+angle = lower: leg 1 20 mm, leg 2 20 mm, thickness 2 mm, coefficient 0.3
+angle = upper: leg 1 20 mm, leg 2 20 mm, thickness 2 mm, coefficient 0.28
+coefficient source = made-up numbers, not of any handbook
+stringer shape = open
+twisting stress = 290 MPa
+frame pitch = 500 mm
+end fixity = 1.5
+rivet pitch = 25 mm
+rivet factor = 3
+safety factor = 1.5
+end of the panel

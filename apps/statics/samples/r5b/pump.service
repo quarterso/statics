@@ -1,0 +1,17 @@
+statics service plan 1
+title = invented pump
+use in a year = 2000 h
+visit every = 500 h
+plan up to = 6000 h
+time for a visit = 60 min
+hazard = pressure: close valve V1 and open the drain until the gauge reads 0
+hazard = turning shaft: switch off, lock the switch
+item = filter: do replace, life 1500 h, factor 1.5, takes 10 min, by user, spare P-101, hazards pressure, life from the maker's sheet
+item = seal: do replace, life 7000 h, factor 2, takes 35 min, by technician, spare P-204, hazards pressure + turning shaft, life from test 12
+item = bearing: do grease, life 2400 h, factor 1.2, takes 5 min, by technician, hazards turning shaft, life from bearing sheet
+step = filter: Unscrew the bowl and take the filter out.
+step = filter: Put in the new filter, tighten the bowl by hand.
+step = seal: Take off the cover and press the seal out.
+step = seal: Press the new seal in flush.
+step = bearing: Two strokes of grease G2.
+end of the plan

@@ -1,0 +1,42 @@
+Statics check sheet 1
+
+title = Cylinder cover, inch bolts
+company =
+by =
+
+[Bolted joint]
+name = Cover bolt, 5/8-11 UNC
+from = Made up for this sample. One bolt of a cover, pulled with 0 to 3000 lbf by the pressure in the cylinder
+Thread [thread] = 5/8-11 UNC
+Property class or grade [class] = SAE J429 grade 5
+How the load goes to the bolts [layout] = Equally: the load goes through the middle of the bolts
+Number of bolts [n] = 1
+Tightened [tight] = By a torque
+Tightening torque [torque] = 1400 lbf*in
+Total tensile load on the joint [pull] = 3000 lbf
+Total shear load on the joint [push] = 0
+Number of load cases [cases] = 1
+Nut factor K: about 0.2 dry, 0.11 to 0.15 oiled [k] = 0.2
+Coefficient of friction between the parts [mu] = 0.15
+Joint constant [parts] = Enter C
+Joint constant C: bolt stiffness / (bolt + member stiffness) [share] = 0.28
+Preload scatter, ±: 0.25 for a torque wrench on a lubricated bolt [scatter] = 0.25
+Fatigue of the bolt [fat_by] = Goodman line, SAE grade 5 or 8 with a rolled thread
+Smallest load of a cycle / largest load: 0 when it comes and goes, -1 when it reverses [fat_r] = 0
+Change of temperature after tightening [heat] = Not included
+Pressure under the head [head_by] = Work it out
+Diameter of the bearing face. The smaller one of head and nut [face] = 0.906 in
+Diameter of the hole under it. The larger one of the two ends [hole] = 0.6875 in
+Permitted pressure of the softer part: its yield strength, or the value of your standard [allow] = 75 ksi
+Thread stripping [nut_by] = Work it out
+Engaged length of full threads. For a nut its height without the chamfers [le] = 0.5 in
+Yield strength of the nut or the tapped part [nut_s] = 75 ksi
+Is the metal of the nut or the tapped part ductile? [nut_d] = Yes: 5 % elongation at break or more
+Load type [change] = Cyclic
+Safety factor, bolt proof load (tension only) (min) [limit proof] = 1
+Safety factor, joint separation (min) [limit open] = 2
+Safety factor, pressure under the head (min) [limit seat] = 1.2
+Safety factor, thread stripping (min) [limit thread] = 1.5
+Safety factor, fatigue of the bolt (min) [limit cycles] = 2
+
+end of the sheet

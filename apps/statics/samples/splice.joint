@@ -1,0 +1,13 @@
+Statics joint 1
+load = 30 kN
+fasteners = 3
+pitch = 25 mm
+diameter = 5 mm
+flexibility = 0.02 mm/kN
+plate 1 = alu: e 72 GPa, width 40 mm, thickness 3 mm, bearing 1200 MPa, tension 500 MPa
+plate 2 = steel: e 200 GPa, width 40 mm, thickness 2 mm, bearing 1800 MPa, tension 700 MPa
+fastener shear = 20 kN
+bypass point 1 = 0 MPa, 500 MPa
+bypass point 1 = 1200 MPa, 0 MPa
+safety factor = 1.0
+end of the joint

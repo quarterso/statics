@@ -1,0 +1,18 @@
+statics journal 1
+title = with its heat balance
+diameter = 100 mm
+length = 100 mm
+radial clearance = 0.05 mm
+speed = 30 Hz
+load = 24.793 kN
+# made-up points, not of any data sheet
+oil inlet = 45 C
+viscosity at = 40 C; 30 mPa*s
+viscosity at = 55 C; 16.5 mPa*s
+viscosity at = 70 C; 10 mPa*s
+viscosity at = 85 C; 6.5 mPa*s
+oil heat capacity = 1.75 MJ/m3/K
+oil outlet limit = 80 C
+film minimum = 0.02 mm
+pressure limit = 10 MPa
+end of the bearing

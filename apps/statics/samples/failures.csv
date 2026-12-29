@@ -1,0 +1,15 @@
+# Invented hours to failure of twelve invented parts: seven failed, five were still running when the test stopped.
+time (h),status
+120,failed
+190,failed
+245,failed
+310,failed
+360,failed
+430,failed
+520,failed
+300,suspended
+450,suspended
+500,suspended
+600,suspended
+600,suspended
+end of the data

@@ -1,0 +1,9 @@
+statics gdt 1
+feature = H1; hole; 10 mm +0.2 -0; position 0.25 mm MMC; fastener 9.5 mm floating
+feature = P1; pin; 8 mm +0 -0.1; position 0.1 mm LMC
+feature = T1; hole; 6 mm +0.1 -0; position 0.2 mm RFS; projected 15 mm
+measured = H1; 10.12 mm; 0.15 0.1 mm
+measured = H1; 10.02 mm; 0.12 0.09 mm
+measured = P1; 7.95 mm; 0.02 0.03 mm
+measured = T1; 6.05 mm; 0.02 0.03 mm; second 0.05 0.01 mm at -10 mm
+end of the features

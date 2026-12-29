@@ -1,0 +1,14 @@
+statics flutter screen 1
+title = invented aileron
+bending frequency = 10 Hz
+torsion frequency = 25 Hz
+control frequency = 40 Hz
+torsion over bending min = 2
+control separation min = 20 %
+item = skin: mass 2 kg, aft 60 mm, out 1000 mm
+item = weight: mass 3 kg, aft -50 mm, out 1200 mm
+static moment max = 0 kg*m
+balance ratio max = 1
+balance arm = 50 mm
+limit source = made-up limits
+end of the flutter screen

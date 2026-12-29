@@ -1,0 +1,15 @@
+statics knockdown 1
+title = invented laminate
+property = open hole compression, B-basis
+base condition = 23 C, dry
+base allowable = 300 MPa
+source = made-up points, not of any handbook
+temperature = -55 C
+temperature = 70 C
+condition = wet
+curve = dry: -55 C 1.05, 23 C 1.0, 80 C 0.9
+curve = wet: -55 C 1.0, 23 C 0.95, 80 C 0.75
+factor = impact damage: 0.7
+applied stress = 90 MPa
+safety factor = 1.5
+end of the knockdown

@@ -1,0 +1,16 @@
+statics bond 1
+title = invented single lap
+joint = single lap
+load per width = 80 N/mm
+factor = 1.5
+overlap = 40 mm
+bond line = 0.2 mm
+thickness 1 = 2 mm
+modulus 1 = 70 GPa
+strength 1 = 300 MPa
+thickness 2 = 2 mm
+modulus 2 = 70 GPa
+strength 2 = 300 MPa
+poisson ratio = 0.33
+condition = room: shear modulus 800 MPa, yield shear 36 MPa, strain limit 0.4, modulus 2200 MPa, peel limit 40 MPa
+end of the bond

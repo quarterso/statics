@@ -1,0 +1,11 @@
+statics drive 1
+kind = disc
+outer diameter = 250 mm
+inner diameter = 150 mm
+friction = 0.3
+friction faces = 2
+torque = 400 N*m
+actuating force = 7 kN
+pressure limit = 0.5 MPa
+theory = uniform wear
+end of the drive

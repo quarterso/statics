@@ -1,0 +1,7 @@
+statics convergence 1
+quantity = peak stress MPa
+gci limit = 3 percent
+mesh = 4; 92.8
+mesh = 2; 98.2
+mesh = 1; 99.55
+end of the results

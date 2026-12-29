@@ -1,0 +1,18 @@
+statics prying 1
+title = invented tension fitting
+tension per bolt = 20 kN
+web to bolt line = 30 mm
+bolt line to edge = 30 mm
+strip width = 60 mm
+bolt spacing = 60 mm
+hole diameter = 13 mm
+bolt diameter = 12 mm
+flange thickness = 12 mm
+flange strength = 350 MPa
+bolt tension allowable = 60 kN
+safety factor = 1.5
+fitting factor = 1.15
+least preload = 45 kN
+gapping limit = bolt line
+gapping factor = 1.0
+end of the fitting

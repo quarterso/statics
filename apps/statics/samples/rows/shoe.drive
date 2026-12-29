@@ -1,0 +1,14 @@
+statics drive 1
+kind = drum
+drum radius = 150 mm
+face width = 32 mm
+pivot distance = 122.7 mm
+force arm = 212 mm
+start angle = 0
+end angle = 126
+friction = 0.32
+actuating force = 2 kN
+shoe = self-energizing
+torque = 300 N*m
+pressure limit = 1 MPa
+end of the drive

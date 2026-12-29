@@ -1,0 +1,30 @@
+statics structure 1
+title = invented small aircraft
+material = al: modulus 72 GPa, poisson 0.33
+node = C: 0 m; 0 m; 0 m
+node = L: 0.5 m; -5 m; 0 m
+node = R: 0.5 m; 5 m; 0 m
+node = N: 3 m; 0 m; 0 m
+node = T: -5 m; 0 m; 0.5 m
+beam = left wing: from C, to L, of al, area 3000 mm2, iy 4e7 mm4, iz 9e7 mm4, torsion 5e7 mm4, up z
+beam = right wing: from C, to R, of al, area 3000 mm2, iy 4e7 mm4, iz 9e7 mm4, torsion 5e7 mm4, up z
+beam = nose: from C, to N, of al, area 4000 mm2, iy 6e7 mm4, iz 6e7 mm4, torsion 9e7 mm4, up z
+beam = tail: from C, to T, of al, area 4000 mm2, iy 6e7 mm4, iz 6e7 mm4, torsion 9e7 mm4, up z
+mass = cabin: node C, mass 1000 kg, ixx 300 kg*m2, iyy 600 kg*m2, izz 700 kg*m2
+mass = engine: node N, mass 300 kg
+mass = fin: node T, mass 100 kg
+mass = left tank: node L, mass 50 kg
+mass = right tank: node R, mass 80 kg
+fix = C: x y z rx ry rz
+load = pull up: node L, fz 20 kN
+load = pull up: node R, fz 22 kN
+load = pull up: node T, fz -1 kN, fy 0.4 kN
+balance = pull up: yes
+load = on the jack: node N, fz -2 kN
+load factor = on the jack: z 1
+limit = right wing: tension 50 kN, compression 50 kN, shear 40 kN, moment 150 kNm, twist 20 kNm
+limit = left wing: tension 50 kN, compression 50 kN, shear 40 kN, moment 150 kNm, twist 20 kNm
+limit = nose: tension 50 kN, compression 50 kN, shear 40 kN, moment 80 kNm, twist 20 kNm
+limit = tail: tension 50 kN, compression 50 kN, shear 40 kN, moment 80 kNm, twist 20 kNm
+limit factor = 1.5
+end of the structure

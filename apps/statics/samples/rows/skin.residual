@@ -1,0 +1,11 @@
+statics residual strength 1
+title = invented skin panel
+case = centre crack
+width = 100 mm
+crack size = 10 mm
+toughness = 60 MPa*sqrt(m)
+toughness source = made-up number for a 2 mm sheet
+yield strength = 400 MPa
+limit stress = 200 MPa
+safety factor = 1
+end of the residual strength

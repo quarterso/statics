@@ -1,0 +1,32 @@
+Statics check sheet 1
+
+title = Return spring of a brake lever
+company =
+by =
+material =
+source =
+E =
+yield =
+density =
+poisson =
+the same every way =
+
+[Extension spring]
+name = Return spring, 1.2 mm wire
+from = Made up for this sample. The strength is an example, and not of a real wire
+Wire diameter [d] = 1.2 mm
+Mean coil diameter [dm] = 9.6 mm
+Coils of the body [n] = 14
+Initial tension, 0 when the coils do not press on each other [fi] = 8 N
+Largest load [f] = 30 N
+Bend radius of the hook, to the middle of the wire. Empty takes half the mean diameter (optional) [r1] = 4.8 mm
+Radius of the side bend where the hook leaves the body, to the middle of the wire (optional) [r2] = 2.4 mm
+Shear modulus of the wire, G. Steel 4140 has 80 GPa [g] = 80 GPa
+Elastic modulus of the wire, E [e] = 200 GPa
+Kind of wire [wire] = Carbon or low-alloy steel, cold-drawn or tempered
+Tensile strength of the wire at this diameter, from its data sheet (optional) [su] = 1900 MPa
+Safety factor, weakest place (min) [limit weak] = 1.5
+Safety factor, shear in the body (min) [limit strength] = 1.5
+Deflection (max) [limit move] = 15 mm
+
+end of the sheet

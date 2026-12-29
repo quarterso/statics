@@ -1,0 +1,21 @@
+statics worm gear 1
+title = invented hoist
+axial module = 5 mm
+worm starts = 2
+gear teeth = 40
+worm pitch diameter = 50 mm
+normal pressure angle = 20 deg
+running friction = 0.05
+gear torque = 500 N*m
+worm speed = 1500 rpm
+safety factor = 1.5
+has to hold when stopped = yes
+least static friction = 0.1
+allowable gear force = 9 kN
+gear face width = 35 mm
+form factor = 0.125
+allowable bending stress = 120 MPa
+heat path = 0.05 K/W
+ambient = 25 C
+oil limit = 90 C
+end of the gears

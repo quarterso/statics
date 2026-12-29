@@ -1,0 +1,11 @@
+statics wfd 1
+title = invented aircraft
+unit = flights
+limit of validity = 60000
+inspection divisor = 3
+modification divisor = 2
+source = made-up programme
+areas complete = yes
+area = lap joint: average 150000, inspect from 45000, repeat 5000, crack growth 20000, growth divisor 3, found by inspection yes
+area = frame: average 100000, inspect from 30000, repeat 4000, crack growth 9000, growth divisor 2, found by inspection yes, modified at 45000, modified average 200000
+end of the wfd

@@ -1,0 +1,20 @@
+statics insulation 1
+title = invented bay wall
+conductivity = 0.1 W/m/K
+density = 300 kg/m3
+heat capacity = 1000 J/kg/K
+thickness = 15 mm
+structure thickness = 2 mm
+structure density = 2700 kg/m3
+structure heat capacity = 900 J/kg/K
+start temperature = 20 C
+outside = 0 s, 20 C
+outside = 60 s, 600 C
+outside = 300 s, 600 C
+outside = 400 s, 20 C
+outside = 3600 s, 20 C
+watch until = 3600 s
+structure limit = 180 C
+insulation limit = 700 C
+property source = made-up numbers
+end of the insulation

@@ -1,0 +1,14 @@
+statics adhesive 1
+joint = double lap
+load = 8000 N
+width = 30 mm
+overlap = 25 mm
+bond line = 0.15 mm
+adhesive shear modulus = 1000 MPa
+thickness 1 = 4 mm
+modulus 1 = 70 GPa
+thickness 2 = 1.5 mm
+modulus 2 = 200 GPa
+allowable shear = 25 MPa
+factor of safety = 1.5
+end of the joint

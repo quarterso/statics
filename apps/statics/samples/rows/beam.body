@@ -1,0 +1,12 @@
+statics body 1
+title = plate on a ball, a slider and a link
+force = P; 10 kN; at 1 0.5 0.2 m; along 0 0 -1
+force = W; 2 kN; at 2 1 0 m; along 1 0 0
+support = A; at 0 0 0 m; holds x y z; force limit 6 kN
+support = B; at 3 0 0 m; holds y z
+support = C; at 0 2 0 m; holds z
+stress = 80 20 0 30 0 0 MPa
+normal = 1 1 0
+allowable principal = 120 MPa
+allowable shear = 40 MPa
+end of the body

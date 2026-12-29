@@ -1,0 +1,13 @@
+statics structure 1
+title = invented optical bench
+material = al: modulus 70 GPa, poisson 0.33, expansion 23e-6 1/K
+node = D: -1 m; 0 m; 0 m
+node = B: 0 m; 0 m; 0 m
+node = M: 1 m; 0 m; 0 m
+beam = aft bench: from B, to D, of al, area 2000 mm2, iy 4e6 mm4, iz 4e6 mm4, torsion 6e6 mm4, up z
+beam = front bench: from B, to M, of al, area 2000 mm2, iy 4e6 mm4, iz 4e6 mm4, torsion 6e6 mm4, up z
+fix = B: x y z rx ry rz
+warm = in the sun: member front bench, change 2 K, slope z 5 K/m
+warm = in the sun: member aft bench, change 2 K, slope z 5 K/m
+watch = mirror: node M, against D, shift 0.3 mm, tilt 60 arcsec
+end of the structure

@@ -1,0 +1,27 @@
+Statics gear 1
+# An invented spur pair, for trying `statics gear`. The factors and allowables are invented: type those of your standard.
+title = invented spur pair
+module = 3 mm
+pressure angle = 20 deg
+helix angle = 0 deg
+addendum coefficient = 1.0
+pinion teeth = 20
+gear teeth = 60
+face width = 30 mm
+torque = 150 N*m
+application factor = 1.25
+dynamic factor = 1.15
+load distribution factor = 1.3
+size factor = 1.0
+rim thickness factor = 1.0
+pinion geometry factor = 0.34
+gear geometry factor = 0.41
+pinion modulus = 206 GPa
+pinion poisson ratio = 0.30
+gear modulus = 206 GPa
+gear poisson ratio = 0.30
+pinion allowable bending stress = 320 MPa
+gear allowable bending stress = 280 MPa
+pinion allowable contact stress = 1300 MPa
+gear allowable contact stress = 1250 MPa
+end of the gear

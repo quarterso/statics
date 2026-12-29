@@ -1,0 +1,37 @@
+Statics check sheet 1
+
+title = Bearing with an axial load
+company =
+by =
+material =
+source =
+E =
+yield =
+density =
+poisson =
+the same every way =
+
+[Ball or roller bearing]
+name = Made-up bearing at the drive end
+from = Made up: the loads, C, C0, the factors and the limits. No bearing of a maker
+Type [type] = Ball
+Basic dynamic load rating C, from the catalog [c] = 50 kN
+Basic static load rating C0, from the catalog (optional) [c0] = 25 kN
+What is known [by] = Radial and axial load
+Radial load Fr [fr] = 3500 N
+Axial load Fa [fa] = 1000 N
+Factor X, from the catalog: 1 when Fa / Fr is not over its e [x] = 0.56
+Factor Y, from the catalog: 0 when Fa / Fr is not over its e [y] = 2
+Static factor X0, from the catalog [x0] = 0.6
+Static factor Y0, from the catalog [y0] = 0.5
+Speed [turns] = 800 rpm
+Basic rating life, L10h (min) [limit life] = 60000 h
+Static safety factor, C0 / P0 (min) [limit static] = 2
+Static load, checked in document or drawing no. [seen static] =
+Static load, does not apply because [na static] =
+Axial load, checked in document or drawing no. [seen axial] =
+Axial load, does not apply because [na axial] =
+Lubrication, contamination, speed limit, checked in document or drawing no. [seen grease] = Lubrication plan LP-3 (example, not a real document)
+Lubrication, contamination, speed limit, does not apply because [na grease] =
+
+end of the sheet

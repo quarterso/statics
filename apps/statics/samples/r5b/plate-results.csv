@@ -1,0 +1,14 @@
+number,value,unit,instrument,nonconformance
+1,50.03,mm,caliper 7,
+2,6.63,mm,pins,
+2,6.64,mm,pins,
+2,6.61,mm,pins,
+2,6.70,mm,pins,
+3,5.1,mm,radius gauge,
+4,45.2,deg,protractor 1,
+6,0.3950,in,micrometer 2,
+8,pass,,go gauge M6,
+8,pass,,go gauge M6,
+9,0.12,mm,CMM,
+10,pass,,by eye,
+end of the results

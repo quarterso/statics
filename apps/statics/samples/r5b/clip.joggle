@@ -1,0 +1,12 @@
+statics joggle 1
+title = invented clip
+thickness = 2 mm
+depth = 3 mm
+length = 24 mm
+inside bend radius = 4 mm
+modulus = 70 GPa
+poisson ratio = 0.33
+pull per width = 40 N/mm
+factor = 1.5
+allowable stress = 420 MPa
+end of the joggle

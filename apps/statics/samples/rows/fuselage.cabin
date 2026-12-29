@@ -1,0 +1,22 @@
+statics pressure cabin 1
+title = invented fuselage
+pressure difference = 60 kPa
+radius = 1.9 m
+skin thickness = 1.4 mm
+skin modulus = 72 GPa
+poisson ratio = 0.33
+axial line load = 50 N/mm
+stringer area = 150 mm2
+stringer pitch = 200 mm
+stringer modulus = 72 GPa
+frame area = 300 mm2
+frame pitch = 500 mm
+frame modulus = 72 GPa
+frame joined to skin = yes
+safety factor = 1.5
+skin allowable = 300 MPa
+stringer allowable = 300 MPa
+frame allowable = 300 MPa
+frame bending stress = 20 MPa
+frame compression allowable = 100 MPa
+end of the cabin

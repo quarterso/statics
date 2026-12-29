@@ -1,0 +1,39 @@
+Statics check sheet 1
+
+title = Outer wall of a room
+company =
+by =
+material = Steel S235, up to 16 mm thick
+source = Minimum yield strength for this thickness, EN 10025-2: metinvestholding.com/en/products/steel-grades/s235jr. E and ν: steelconstruction.info/topics/design/steel-material-properties. Density: orangebook.arcelormittal.com/node/178
+E = 210 GPa
+yield = 235 MPa
+density = 7.85 g/cm³
+poisson = 0.3
+the same every way = yes
+
+[Heat through a wall]
+name = Outer wall, three layers
+from = Made up for this sample. Typical conductivities of plasterboard, mineral wool and brick
+Area of the wall [area] = 12 m²
+Air temperature on the inside [ti] = 20 °C
+Air temperature on the outside [to] = -10 °C
+Film coefficient on the inside surface (ISO 6946: 7.69 for a wall) [hi] = 7.69 W/m²·K
+Film coefficient on the outside surface (ISO 6946: 25 for a wall) [ho] = 25 W/m²·K
+Thickness of layer 1, on the inside [t1] = 12.5 mm
+Thermal conductivity of layer 1 [k1] = 0.25 W/m·K
+Thickness of layer 2 (optional) [t2] = 100 mm
+Thermal conductivity of layer 2 (optional) [k2] = 0.04 W/m·K
+Thickness of layer 3 (optional) [t3] = 100 mm
+Thermal conductivity of layer 3 (optional) [k3] = 0.8 W/m·K
+Heat flow through the wall (max) [limit loss] =
+U-value of the wall (max) [limit u] = 0.3 W/m²·K
+Inside surface temperature (min) [limit inside] = 17 °C
+Outside surface temperature (max) [limit outside] =
+Thermal bridges, studs, fixings, gaps, checked in document or drawing no. [seen bridges] = Wall build-up drawing A-201, sheet 3 (example, not a real document)
+Thermal bridges, studs, fixings, gaps, does not apply because [na bridges] =
+Moisture, air leakage and condensation in the wall, checked in document or drawing no. [seen wet] =
+Moisture, air leakage and condensation in the wall, does not apply because [na wet] =
+Heating up, sun, wind and rain, checked in document or drawing no. [seen time] =
+Heating up, sun, wind and rain, does not apply because [na time] =
+
+end of the sheet

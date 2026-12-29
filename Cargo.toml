@@ -1,0 +1,96 @@
+[workspace]
+resolver = "2"
+members = [
+    "apps/statics",
+    "apps/statics-ui",
+    "crates/account",
+    "crates/board",
+    "crates/engine",
+    "crates/explain",
+    "crates/kit",
+    "crates/launch",
+    "crates/link",
+    "crates/markup",
+    "crates/model",
+    "crates/part",
+    "crates/plan",
+    "crates/report",
+    "crates/settings",
+    "crates/shell",
+    "crates/solid",
+    "crates/units",
+    "crates/versions",
+    "crates/wave",
+]
+
+[workspace.package]
+version = "0.0.5"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+quarter-engine = { path = "crates/engine" }
+quarter-shell = { path = "crates/shell" }
+
+[profile.release]
+strip = true
+lto = "thin"
+# One unit per crate: the compiler sees a whole crate at once, so the programs are smaller and no slower. Builds take longer.
+codegen-units = 1
+
+# Made for size: these run once per task, not once per row or frame.
+[profile.release.package.cad-geom]
+opt-level = "s"
+[profile.release.package.cad-mesh]
+opt-level = "s"
+[profile.release.package.cad-refusals]
+opt-level = "s"
+[profile.release.package.cad-values]
+opt-level = "s"
+[profile.release.package.solidcore]
+opt-level = "s"
+[profile.release.package.solidcore-blend]
+opt-level = "s"
+[profile.release.package.solidcore-convert]
+opt-level = "s"
+[profile.release.package.solidcore-deform]
+opt-level = "s"
+[profile.release.package.solidcore-develop]
+opt-level = "s"
+[profile.release.package.solidcore-faceted]
+opt-level = "s"
+[profile.release.package.solidcore-failure]
+opt-level = "s"
+[profile.release.package.solidcore-forms]
+opt-level = "s"
+[profile.release.package.solidcore-hlr]
+opt-level = "s"
+[profile.release.package.solidcore-kernel]
+opt-level = "s"
+[profile.release.package.solidcore-local]
+opt-level = "s"
+[profile.release.package.solidcore-meshfit]
+opt-level = "s"
+[profile.release.package.solidcore-numerics]
+opt-level = "s"
+[profile.release.package.solidcore-nurbs]
+opt-level = "s"
+[profile.release.package.solidcore-offset]
+opt-level = "s"
+[profile.release.package.solidcore-ops]
+opt-level = "s"
+[profile.release.package.solidcore-par]
+opt-level = "s"
+[profile.release.package.solidcore-record]
+opt-level = "s"
+[profile.release.package.solidcore-step]
+opt-level = "s"
+[profile.release.package.solidcore-sweep]
+opt-level = "s"
+[profile.release.package.solidcore-tess]
+opt-level = "s"
+[profile.release.package.solidcore-threads]
+opt-level = "s"

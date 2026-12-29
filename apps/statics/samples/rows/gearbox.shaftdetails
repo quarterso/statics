@@ -1,0 +1,12 @@
+statics shaft details 1
+title = invented output shaft
+torque = 200 N*m
+safety factor = 1.5
+key = hub key: shaft 40 mm, width 12 mm, height 8 mm, length 50 mm, ends round, shear 150 MPa, pressure 200 MPa
+spline = drive end: teeth 10, outside 40 mm, inside 36 mm, tooth width 6 mm, length 30 mm, teeth in contact 0.5, shear 100 MPa, pressure 100 MPa
+ring = bearing ring: thrust 5 kN, shaft 40 mm, groove 37.5 mm, to end 4 mm, ring rating 25 kN, pressure 200 MPa, shear 100 MPa
+section = shoulder: diameter 40 mm, moment 300 N*m, torque 200 N*m, kt 1.8, kts 1.4, allowable 300 MPa
+section = keyway: at hub key, diameter 40 mm, moment 150 N*m, torque 200 N*m, kt 2.2, kts 3, allowable 300 MPa
+section = spline root: at drive end, diameter 36 mm, moment 0 N*m, torque 200 N*m, kt 2, kts 2.5, allowable 300 MPa
+section = ring groove: at bearing ring, diameter 37.5 mm, moment 80 N*m, torque 200 N*m, kt 4, kts 2.5, allowable 300 MPa
+end of the shaft

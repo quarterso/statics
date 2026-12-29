@@ -1,0 +1,13 @@
+Statics lcf 1
+modulus = 200 GPa
+cyclic strength coefficient = 1200 MPa
+cyclic hardening exponent = 0.12
+fatigue strength coefficient = 1400 MPa
+fatigue strength exponent = -0.09
+fatigue ductility coefficient = 0.5
+fatigue ductility exponent = -0.6
+mean stress = morrow
+cycle = start: 0 MPa to 900 MPa, 1
+starts = 5000
+scatter factor = 3
+end of the lcf

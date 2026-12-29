@@ -1,0 +1,33 @@
+statics flight bolt 1
+title = invented bracket on a deck
+fasteners in joint = 4
+bolt diameter = 10 mm
+torque = 40 N*m
+torque tolerance = 2 N*m
+torque above running torque = yes
+lubricated = yes
+separation critical = no
+nut factor = 0.2
+preload variation = 25 %
+all metal joint = yes
+creep loss = 0 N
+thermal increase = 0.5 kN
+thermal loss = 0.4 kN
+limit tension = 6 kN
+limit shear = 3 kN
+shear plane = threads
+bending stress = 0 MPa
+ultimate tension allowable = 60 kN
+yield tension allowable = 50 kN
+ultimate shear allowable = 30 kN
+ultimate factor = 1.4
+yield factor = 1.25
+separation factor = 1.2
+fitting factor = 1.15
+load introduction factor = 0.5
+stiffness factor = 0.2
+friction coefficient = 0.1
+slip factor = 1
+locking feature = prevailing torque
+bolt rotates = no
+end of the bolt

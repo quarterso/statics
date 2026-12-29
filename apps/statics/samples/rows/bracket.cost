@@ -1,0 +1,17 @@
+statics cost 1
+title = bracket
+mass = 0.4 kg
+material price per kg = 4
+material bought per part = 2.5
+operation = mill; setup 90 min; cycle 6 min; rate 70
+operation = deburr; setup 0 min; cycle 2 min; rate 40
+tooling = 600
+finishing per part = 1.2
+scrap = 4 %
+overhead = 15 %
+margin = 10 %
+quantities = 10, 100, 1000
+quote = 100; 19.5
+quote = 1000; 18
+allowed above should cost = 10 %
+end of the cost

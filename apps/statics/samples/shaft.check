@@ -1,0 +1,46 @@
+Statics check sheet 1
+
+title = Drive shaft with a gear and a pulley
+company =
+by =
+material = Steel S355, over 16 to 40 mm thick
+source = Minimum yield strength for this thickness, EN 10025-2, with E and ν: steelconstruction.info/topics/design/steel-material-properties. Density: orangebook.arcelormittal.com/node/178
+E = 210 GPa
+yield = 345 MPa
+density = 7.85 g/cm³
+poisson = 0.3
+the same every way = yes
+
+[Shaft on two bearings]
+name = Drive shaft, 30 mm
+from = Made up for this sample. The tensile strength and the notch factors are examples, and not of a real shaft
+Diameter, the smallest one [d] = 30 mm
+Bore, 0 for a solid shaft [inner] = 0
+Length of the shaft [len] = 500 mm
+First bearing, distance from the left end [ba] = 0 mm
+Second bearing, distance from the left end [bb] = 400 mm
+Load 1, across the shaft, with the weight of what sits there [f1] = 1200 N
+Load 1, distance from the left end [x1] = 200 mm
+Load 1, mass that sits there, for the critical speed. 0 for a force without a mass (optional) [k1] = 20 kg
+Load 2, across the shaft (optional) [f2] = 500 N
+Load 2, distance from the left end (optional) [x2] = 500 mm
+Load 2, direction against load 1, in degrees. 0 is the same way (optional) [a2] = 0
+Load 2, mass that sits there, 0 for none (optional) [k2] = 2 kg
+Weight of the shaft [weight] = Already in the loads
+Torque, 0 for none [torque] = 80 N·m
+Torque goes in, distance from the left end [t1] = 0 mm
+Torque comes out, distance from the left end [t2] = 200 mm
+Speed [turns] = 1500 rpm
+Torque type [change] = Steady
+Fatigue: tensile strength of the steel (optional) [su] = 490 MPa
+Fatigue: notch factor Kf, bending [kf] = 1.5
+Fatigue: notch factor Kfs, torsion [kfs] = 1.3
+Fatigue: surface finish [surface] = Machined or cold-drawn
+Safety factor, yield (min) [limit yield] = 2
+Safety factor, fatigue (min) [limit fatigue] = 1.5
+Critical speed ratio with everything on the shaft (critical / running) (min) [limit whirl] = 2
+Largest deflection (max) [limit bend] = 0.2 mm
+Slope at the bearing, rad (max) [limit slope] = 0.001
+Angle of twist, degrees (max) [limit twist] = 0.25
+
+end of the sheet

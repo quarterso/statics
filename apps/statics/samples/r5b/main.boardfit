@@ -1,0 +1,12 @@
+statics board fit 1
+title = invented controller
+board = main.emn
+library = main.emp
+gap = 0.5 mm
+room = x 0 mm to 104 mm, y 0 mm to 64 mm, height 20 mm
+board at = x 2 mm, y 2 mm, z 5 mm
+post = P1: x 6 mm, y 6 mm, screw 3 mm, outside 6 mm
+post = P2: x 98 mm, y 6 mm, screw 3 mm, outside 6 mm
+low roof = display: x 40 mm to 80 mm, y 20 mm to 44 mm, height 12 mm
+opening = USB: part J1, wall right, from 21 mm, to 33 mm, bottom 6 mm, top 10.5 mm, reach 2 mm
+end of the board fit

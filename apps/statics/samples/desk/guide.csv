@@ -1,0 +1,5 @@
+process,up to mm,tolerance mm
+milling,10,0.05
+milling,30,0.05
+turning,30,0.02
+end of the guide

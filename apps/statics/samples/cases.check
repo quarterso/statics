@@ -1,0 +1,43 @@
+Statics check sheet 1
+
+title = Shelf beam under three load cases
+company =
+by =
+material = Steel S355, up to 16 mm thick
+source = Minimum yield strength for this thickness, EN 10025-2, with E and ν: steelconstruction.info/topics/design/steel-material-properties. Density: orangebook.arcelormittal.com/node/178
+E = 210 GPa
+yield = 355 MPa
+density = 7.85 g/cm³
+poisson = 0.3
+the same every way = yes
+
+[Beam or shaft, load cases]
+name = Shelf beam, welded left, resting right
+from = Made up for this sample. The loads are an example, and not of a real shelf
+Supports [held] = Fixed at the left end, resting at the right end
+Length [l] = 800 mm
+Cross section [section] = Rectangular bar
+Width [b] = 40 mm
+Height, in the bending direction [h] = 15 mm
+Load 1, distance from the left end [x1] = 400 mm
+Load 2, distance from the left end. Empty when there is no load 2 (optional) [x2] = 600 mm
+Number of load cases [cases] = 3
+Case 1: load 1. Down is positive, up is negative [p1] = 300 N
+Case 1: load 2 (optional) [q1] = 0 N
+Case 1: load spread over the whole length, all of it, 0 for none [w1] = 0 N
+Case 1: torque over the whole length, 0 for none. Round sections only [m1] = 0 N·m
+Case 2: load 1 [p2] = 0 N
+Case 2: load 2 (optional) [q2] = 0 N
+Case 2: load spread over the whole length, 0 for none [w2] = 500 N
+Case 2: torque, 0 for none [m2] = 0 N·m
+Case 3: load 1 [p3] = -250 N
+Case 3: load 2 (optional) [q3] = 350 N
+Case 3: load spread over the whole length, 0 for none [w3] = 100 N
+Case 3: torque, 0 for none [m3] = 0 N·m
+Self-weight [weight] = Do not allow for it: already in the loads, or the beam is vertical
+Load over time [change] = Steady
+Safety factor, yield, worst case (min) [limit yield] = 2
+Largest deflection of all cases (max) [limit bend] = 0.5 mm
+Stiffness at load 1 (min) [limit stiff] = 400 N/mm
+
+end of the sheet

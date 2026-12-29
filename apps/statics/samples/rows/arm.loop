@@ -1,0 +1,8 @@
+statics loop 1
+title = linkage pivot to stop
+part = base; 100 mm +0.2 -0.2; angle 0 0.2
+part = post; 60 mm +0.1 -0.1; angle 90 0.5
+part = arm; 80 mm +0.3 -0.1; angle 150 1
+limit x = 29 mm; 32.5 mm
+limit y = 99 mm; 100.5 mm
+end of the loop

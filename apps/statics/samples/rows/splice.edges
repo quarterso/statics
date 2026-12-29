@@ -1,0 +1,7 @@
+Statics edges 1
+title = invented splice from its drawing
+drawing = splice.dxf
+layer = CUT
+edge distance min = 2
+pitch min = 4
+end of the edges

@@ -1,0 +1,6 @@
+Statics thermstress 1
+load = 30 kN
+safety factor = 1.5
+member = skin: e 72 GPa, area 400 mm2, expansion 23e-6 1/K, temperature change 80 K, tension 300 MPa, compression 250 MPa
+member = frame: e 200 GPa, area 200 mm2, expansion 12e-6 1/K, temperature change 20 K, tension 500 MPa, compression 500 MPa
+end of the thermstress

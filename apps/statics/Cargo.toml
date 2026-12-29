@@ -1,0 +1,37 @@
+[package]
+name = "statics"
+version = "0.1.9"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "statics"
+path = "src/lib.rs"
+
+[[bin]]
+name = "statics"
+path = "src/main.rs"
+
+[dependencies]
+quarter-explain = { path = "../../crates/explain" }
+quarter-link = { path = "../../crates/link" }
+quarter-markup = { path = "../../crates/markup" }
+quarter-report = { path = "../../crates/report" }
+quarter-solid = { path = "../../crates/solid" }
+quarter-units = { path = "../../crates/units" }
+quarter-versions = { path = "../../crates/versions" }
+quarter-board = { path = "../../crates/board" }
+quarter-part = { path = "../../crates/part" }
+quarter-shell = { workspace = true }
+quarter-engine = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# The streams of a PDF drawing.
+flate2 = "1"
+# The signatures of a release, and the keys for them.
+ed25519-dalek = "3"
+getrandom = "0.2"
+
+[dev-dependencies]
+zip = { version = "2", default-features = false, features = ["deflate"] }

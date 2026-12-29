@@ -1,0 +1,18 @@
+statics inspection plan 1
+title = invented plate 4711-20
+drawing = plate.dxf
+note layer = NOTES
+general length = 0.2 mm
+general angle = 0.5 deg
+instrument = caliper: measures length + diameter, range 0 mm to 150 mm, uncertainty 0.015 mm
+instrument = micrometer: measures length + diameter, range 0 mm to 75 mm, uncertainty 0.004 mm
+instrument = radius gauge: measures radius, range 1 mm to 25 mm, uncertainty 0.05 mm
+instrument = protractor: measures angle, range 0 deg to 180 deg, uncertainty 0.1 deg
+instrument = CMM: measures position + flatness, range 0 mm to 500 mm, uncertainty 0.01 mm
+instrument = go gauge M6: measures thread
+instrument = by eye: measures note
+accuracy ratio = 4
+lot = 200
+class = critical: numbers 2 + 9, confidence 95 %, reliability 99 %
+class = the rest: confidence 90 %, reliability 90 %
+end of the inspection

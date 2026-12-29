@@ -1,0 +1,14 @@
+statics splice 1
+title = invented wing root
+rows = 8
+columns = 5
+row pitch = 25 mm
+fitting factor = 1.15
+plate = upper strap: first 1, last 8, width 125 mm, thickness 2 mm, modulus 72 GPa, bearing 700 MPa, net 350 MPa
+plate = skin A: first 1, last 4, width 125 mm, thickness 4 mm, modulus 72 GPa, load first -100 kN, bearing 700 MPa, net 350 MPa
+plate = skin B: first 5, last 8, width 125 mm, thickness 4 mm, modulus 72 GPa, load last 100 kN, bearing 700 MPa, net 350 MPa
+plate = lower strap: first 1, last 8, width 125 mm, thickness 3 mm, modulus 72 GPa, bearing 700 MPa, net 350 MPa
+step = lower strap: from 1, to 2, thickness 1.5 mm
+fastener = 1 to 4: stiffness 40 kN/mm, diameter 5 mm, shear 9 kN
+fastener = 5 to 8: stiffness 60 kN/mm, diameter 6 mm, shear 12 kN
+end of the splice

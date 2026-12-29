@@ -1,0 +1,38 @@
+Statics check sheet 1
+
+title = Return spring of a latch
+company =
+by =
+material =
+source =
+E =
+yield =
+density =
+poisson =
+the same every way =
+
+[Spring]
+name = Return spring, 1.2 mm wire
+from = Made up for this sample. The latch presses the spring by 15 mm. The strength is an example, and not of a real wire
+Wire diameter [d] = 1.2 mm
+Mean coil diameter [dm] = 9.6 mm
+Active coils [n] = 8
+Ends [coils] = Closed and ground
+What is known [by] = Working deflection
+Working deflection [x] = 15 mm
+Number of load cases [cases] = 1
+Shear modulus of the wire, G. Steel 4140 has 80 GPa [g] = 80 GPa
+Free length (optional) [free] = 30 mm
+Tensile strength of the wire at this diameter, from its data sheet (optional) [su] = 2000 MPa
+Allowed shear / tensile strength: 0.45 music or cold-drawn wire, 0.5 tempered steel, 0.35 stainless or nonferrous (Shigley, table 10-6) [share] = 0.45
+Safety factor, shear in the wire (min) [limit strength] = 1.5
+Deflection left before the coils touch (min) [limit solid] = 2 mm
+Deflection (max) [limit move] =
+Cyclic load (fatigue), checked in document or drawing no. [seen cycles] =
+Cyclic load (fatigue), does not apply because [na cycles] =
+Spring buckling, checked in document or drawing no. [seen side] = Latch drawing L-7, sheet 1, guide rod through the spring (example, not a real document)
+Spring buckling, does not apply because [na side] =
+Coils closing solid, checked in document or drawing no. [seen solid] =
+Coils closing solid, does not apply because [na solid] =
+
+end of the sheet

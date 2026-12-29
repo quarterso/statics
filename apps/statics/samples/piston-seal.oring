@@ -1,0 +1,18 @@
+Statics oring 1
+# An invented piston seal, for trying `statics oring`. The limits are invented too: type your own.
+title = invented piston seal
+cord diameter = 3.53 mm +0.08 -0.08
+gland depth = 2.80 mm +0.05 -0.05
+groove width = 4.80 mm +0.10 -0.00
+inside diameter = 40.00 mm +0.30 -0.30
+diameter under the ring = 40.80 mm +0.00 -0.05
+hole diameter = 50.00 mm +0.03 -0.00
+shaft diameter = 49.90 mm +0.00 -0.03
+swell = 8 percent
+squeeze min = 15 percent
+squeeze max = 30 percent
+stretch min = 0 percent
+stretch max = 5 percent
+fill max = 85 percent
+extrusion gap max = 0.10 mm
+end of the oring

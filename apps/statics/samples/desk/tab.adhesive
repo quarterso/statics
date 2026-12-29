@@ -1,0 +1,17 @@
+statics adhesive 1
+joint = single lap
+load = 3000 N
+width = 25 mm
+overlap = 20 mm
+bond line = 0.2 mm
+adhesive shear modulus = 900 MPa
+adhesive modulus = 2500 MPa
+thickness 1 = 2 mm
+modulus 1 = 70 GPa
+thickness 2 = 2 mm
+modulus 2 = 70 GPa
+poisson ratio = 0.33
+allowable shear = 30 MPa
+allowable peel = 30 MPa
+adherend yield = 240 MPa
+end of the joint

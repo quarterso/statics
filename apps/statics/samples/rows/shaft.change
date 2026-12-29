@@ -1,0 +1,9 @@
+statics change 1
+number = ECN-0042
+title = stiffer input shaft
+requested by = field service
+reason = shaft breaks at the shoulder
+date = 2026-12-23
+part = SHAFT-12; larger fillet, becomes SHAFT-12B; stock 35; disposition scrap
+new part = SHAFT-12B
+end of the change

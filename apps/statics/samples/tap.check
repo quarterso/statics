@@ -1,0 +1,34 @@
+Statics check sheet 1
+
+title = Cover on a housing
+company =
+by =
+material = Aluminum 6061-T6
+source = Typical values, not for design: ASM data sheet MA6061T6, quickparts.com/wp-content/uploads/2024/05/Aluminum-6061.pdf
+E = 68.9 GPa
+yield = 276 MPa
+density = 2.7 g/cm³
+poisson = 0.33
+the same every way = yes
+
+[Screw in a tapped hole, metal]
+name = Cover screw, M8 in aluminum
+from = Made up for this sample. An M8 screw of class 8.8 with 8 mm of full threads in the housing, 8 kN on it with its preload
+Thread [thread] = M8
+Property class or grade of the screw [class] = 8.8
+Engaged length, full threads only [le] = 8 mm
+Length of the screw under its head (optional) [ls] = 20 mm
+Tensile strength of the tapped part, the least one of its data sheet [su] = 310 MPa
+Is the metal of the hole ductile? [ductile] = Yes: 5 % elongation at break or more
+Largest tensile load in the screw, with its preload (optional) [load] = 8 kN
+Load type [change] = Steady
+Safety factor, load against the first thing that breaks (min) [limit holds] = 2
+Stripping load / breaking load of the screw (1 or more: the screw breaks first) (min) [limit first] = 1
+Countersink, incomplete threads and depth of the hole, checked in document or drawing no. [seen ends] =
+Countersink, incomplete threads and depth of the hole, does not apply because [na ends] =
+Thin wall round the hole, bending of the threads, checked in document or drawing no. [seen wall] =
+Thin wall round the hole, bending of the threads, does not apply because [na wall] =
+Cyclic load (fatigue), checked in document or drawing no. [seen cycles] =
+Cyclic load (fatigue), does not apply because [na cycles] =
+
+end of the sheet

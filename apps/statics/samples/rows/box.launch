@@ -1,0 +1,19 @@
+statics launch loads 1
+title = invented electronics box
+mass = box: mass 10 kg, x 0 mm, y 0 mm, z 100 mm
+attachment = A: x 100 mm, y 100 mm, z 0 mm, tension 5 kN, shear 4 kN, yield tension 4 kN, yield shear 3 kN
+attachment = B: x 100 mm, y -100 mm, z 0 mm, tension 5 kN, shear 4 kN, yield tension 4 kN, yield shear 3 kN
+attachment = C: x -100 mm, y 100 mm, z 0 mm, tension 5 kN, shear 4 kN, yield tension 4 kN, yield shear 3 kN
+attachment = D: x -100 mm, y -100 mm, z 0 mm, tension 5 kN, shear 4 kN, yield tension 4 kN, yield shear 3 kN
+structure side = -z
+load case = lift-off: 0 0 8
+load source = made-up levels
+fitting factor = 1.15
+ultimate factor = 1.4
+yield factor = 1.1
+asd x = 20 0.04, 2000 0.04
+frequency x = 100 Hz
+q x = 10
+asd y = none
+asd z = none
+end of the launch loads

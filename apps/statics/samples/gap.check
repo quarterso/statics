@@ -1,0 +1,35 @@
+Statics check sheet 1
+
+title = Shaft in a housing, warm and cold
+company =
+by =
+material =
+source =
+E =
+yield =
+density =
+poisson =
+the same every way =
+
+[Gap with heat]
+name = End play of the shaft
+from = Made up for this sample. Smallest and largest play at 20 °C as from a tolerance stack
+Smallest gap at assembly, such as the worst case of a tolerance stack. Negative for an overlap [gs] = 0.05 mm
+Largest gap at assembly [gl] = 0.15 mm
+Length of the outer part along the gap, such as a housing [lo] = 200 mm
+Coefficient of thermal expansion of the outer part [ao] = 23.6 µm/m/K
+Length of the inner part along the gap, such as a shaft [li] = 200 mm
+Coefficient of thermal expansion of the inner part [ai] = 12 µm/m/K
+Temperature at assembly [t0] = 20 °C
+State 1: temperature of the outer part [to1] = 60 °C
+State 1: temperature of the inner part [ti1] = 70 °C
+State 2: temperature of the outer part (optional) [to2] = -40 °C
+State 2: temperature of the inner part (optional) [ti2] = -40 °C
+Smallest gap, hot or cold (min) [limit least] = 0.02 mm
+Largest gap, hot or cold (max) [limit most] = 0.25 mm
+Warming up: one part is hot before the other, checked in document or drawing no. [seen warm] =
+Warming up: one part is hot before the other, does not apply because [na warm] =
+Uneven temperature, other parts in the chain, checked in document or drawing no. [seen even] =
+Uneven temperature, other parts in the chain, does not apply because [na even] =
+
+end of the sheet

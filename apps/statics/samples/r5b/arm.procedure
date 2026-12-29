@@ -1,0 +1,17 @@
+statics test procedure 1
+title = bending of the arm
+object = arm 4711 revision C
+test date = 2027-02-01
+accuracy ratio = 4
+requirement = R1: the tip moves less than 3 mm at 500 N
+requirement = R2: the arm holds 750 N
+instrument = dial 1: range 0 mm to 10 mm, uncertainty 0.02 mm, calibrated until 2027-03-01
+instrument = cell 2: range 0 N to 2000 N, uncertainty 5 N, calibrated until 2027-06-30
+measure = tip: for R1, expected 2.4 mm, at most 3 mm, with dial 1, samples 3
+measure = break: for R2, expected 900 N, at least 750 N, with cell 2, samples 22, confidence 90 %, reliability 90 %
+hazard = the arm may break: screen in place, glasses on
+stop = a crack is seen
+step = Clamp the arm at its foot with 40 Nm.
+step = Hang 500 N on the tip and wait a minute; record tip
+step = Load on until the arm breaks; record break
+end of the procedure

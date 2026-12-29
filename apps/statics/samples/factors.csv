@@ -1,0 +1,9 @@
+class,kind,factor,source
+flight,ultimate,1.4,made-up manual 3.2
+flight,yield,1.25,made-up manual 3.2
+flight,proof,1.1,made-up manual 3.3
+flight,test,1.4,made-up manual 3.3
+flight,fitting,1.15,made-up manual 3.5
+flight,bearing,1.1,made-up manual 3.6
+ground,ultimate,2.0,made-up manual 4
+end of the factors

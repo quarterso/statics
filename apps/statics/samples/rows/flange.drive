@@ -1,0 +1,10 @@
+statics drive 1
+kind = coupling
+torque = 1200 N*m
+bolt circle diameter = 140 mm
+bolts = 6
+bolt diameter = 12 mm
+flange thickness = 16 mm
+allowable bolt shear = 40 MPa
+allowable bearing = 15 MPa
+end of the drive

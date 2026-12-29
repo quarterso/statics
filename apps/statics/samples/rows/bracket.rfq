@@ -1,0 +1,13 @@
+statics rfq 1
+part number = BR-100
+revision = B
+description = motor bracket
+material = 6082-T6
+reply by = 2027-01-15
+currency = EUR
+quantities = 10, 100, 1000
+note = deburr all edges
+model = bracket.step
+drawing = bracket.pdf
+specification = finish.txt
+end of the request

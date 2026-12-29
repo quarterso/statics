@@ -1,0 +1,6 @@
+# Invented limits for envelope-cases.csv.
+location,minimum (kN),maximum (kN)
+beam 1,-40,30
+beam 2,0,40
+beam 3,-5,5
+end of the limits

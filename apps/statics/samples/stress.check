@@ -1,0 +1,32 @@
+Statics check sheet 1
+
+title = Lug of a lifting bracket, point stress
+company =
+by =
+material = Steel S235, up to 16 mm thick
+source = Minimum yield strength for this thickness, EN 10025-2: metinvestholding.com/en/products/steel-grades/s235jr. E and ν: steelconstruction.info/topics/design/steel-material-properties. Density: orangebook.arcelormittal.com/node/178
+E = 210 GPa
+yield = 235 MPa
+density = 7.85 g/cm³
+poisson = 0.3
+the same every way = yes
+
+[Stress at a point]
+name = Lug, edge of the hole
+from = Made up for this sample. The stresses are from a hand calculation at the worst point
+Normal stress σx, tension positive [sx] = 118 MPa
+Normal stress σy [sy] = 31 MPa
+Shear stress τxy [txy] = 47 MPa
+Thickness of the part at that point: the yield strength of a listed steel goes by it [t] = 12 mm
+Load type [change] = Not stated
+Safety factor, yield (von Mises) (min) [limit yield] = 1.5
+Safety factor, yield (maximum shear, Tresca) (min) [limit tresca] = 1.8
+Von Mises stress (max) [limit vm] =
+Cyclic load (fatigue), checked in document or drawing no. [seen cycles] =
+Cyclic load (fatigue), does not apply because [na cycles] =
+Stress concentration at holes, notches, welds, checked in document or drawing no. [seen notch] = Hand calculation 4, factor 2.4 for the hole (example, not a real document)
+Stress concentration at holes, notches, welds, does not apply because [na notch] =
+Brittle material, checked in document or drawing no. [seen brittle] =
+Brittle material, does not apply because [na brittle] = The part is S235 steel, which is ductile
+
+end of the sheet

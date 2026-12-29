@@ -1,0 +1,13 @@
+statics journal 1
+title = L/D = 1
+diameter = 100 mm
+length = 100 mm
+radial clearance = 0.05 mm
+speed = 30 Hz
+load = 24.793 kN
+viscosity = 10 mPa*s
+film minimum = 0.015 mm
+pressure limit = 10 MPa
+oil heat capacity = 1.75 MJ/m3/K
+temperature rise limit = 20 K
+end of the bearing

@@ -1,0 +1,16 @@
+statics pattern 1
+title = invented flange
+feature = hole
+size = 10 mm +0.1 -0
+position = 0.2 mm MMC
+within pattern = 0.05 mm MMC
+fastener = 9.7 mm floating
+at = A: x 10 mm, y 10 mm
+at = B: x 60 mm, y 10 mm
+at = C: x 60 mm, y 40 mm
+at = D: x 10 mm, y 40 mm
+measured = A: x 10.02 mm, y 9.99 mm, size 10.05 mm
+measured = B: x 60.03 mm, y 10.01 mm, size 10.02 mm
+measured = C: x 60.01 mm, y 40.05 mm, size 10.08 mm
+measured = D: x 9.98 mm, y 40.02 mm, size 10.04 mm
+end of the pattern

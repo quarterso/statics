@@ -1,0 +1,12 @@
+Statics formulas 1
+# MADE UP. A bracket, a load and two limits to show the format. The formulas are the person's own.
+title = Own formulas for a made-up bracket
+input: width = 12 mm
+input: thick = 5 mm
+input: force = 300 N
+input: arm = 40 mm
+formula: stress [MPa] = 6 * force * arm / (width * thick * thick)
+formula: shear [MPa] = force / (width * thick)
+limit: stress <= 250 MPa
+limit: shear <= 4 MPa
+end of the formulas

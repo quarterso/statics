@@ -1,0 +1,41 @@
+name = "Belt wheel"
+material = "Aluminum 6061-T6"
+
+[values]
+across = "50 mm"
+belt = "10 mm"
+axle = "8 mm"
+
+[[step]]
+name = "Wheel"
+do = "revolve"
+on = "front"
+around = "y"
+shape = [{ points = [["axle / 2", "0"], ["across / 2 + 3 mm", "0"], ["across / 2 + 3 mm", "1.5 mm"], ["across / 2", "3 mm"], ["across / 2", "3 mm + belt"], ["across / 2 + 3 mm", "4.5 mm + belt"], ["across / 2 + 3 mm", "6 mm + belt"], ["axle", "6 mm + belt"], ["axle", "14 mm + belt"], ["axle / 2", "14 mm + belt"]] }]
+
+[[step]]
+name = "Opening"
+do = "cut"
+on = "ground"
+through = true
+shape = [{ circle = "11 mm", at = ["across / 3", "0"] }]
+
+[[step]]
+name = "Six openings"
+do = "pattern"
+count = "6"
+around = "z"
+steps = ["Opening"]
+
+[[step]]
+name = "Set screw"
+do = "cut"
+on = "right"
+by = "axle + 2 mm"
+shape = [{ circle = "3.3 mm", at = ["0", "10 mm + belt"] }]
+
+[[step]]
+name = "Edge of the hub"
+do = "chamfer"
+by = "0.8 mm"
+edges = ["Wheel.side 8 & Wheel.side 9"]

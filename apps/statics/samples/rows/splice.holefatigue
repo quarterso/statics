@@ -1,0 +1,21 @@
+statics hole fatigue 1
+title = first fastener of an invented splice
+bypass load = 6 kN
+load transfer = 2 kN
+stress ratio = 0.1
+plate width = 30 mm
+plate thickness = 3 mm
+hole diameter = 6 mm
+bearing factor = 1.4
+bearing distribution = 1.4
+hole condition factor = 0.9
+hole fill factor = 0.8
+curve source = made-up points, not of any handbook
+curve kt = 1
+curve stress ratio = 0.1
+sn point = 1e4, 500 MPa
+sn point = 1e5, 350 MPa
+sn point = 1e6, 220 MPa
+required life = 30000
+scatter factor = 3
+end of the hole

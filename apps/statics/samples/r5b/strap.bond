@@ -1,0 +1,20 @@
+statics bond 1
+title = invented doubler
+joint = double lap
+load per width = 800 N/mm
+factor = 1.5
+overlap = 60 mm
+bond line = 0.15 mm
+thickness 1 = 4 mm
+modulus 1 = 70 GPa
+strength 1 = 450 MPa
+expansion 1 = 23e-6 1/K
+thickness 2 = 2.4 mm
+modulus 2 = 60 GPa
+strength 2 = 500 MPa
+expansion 2 = 3e-6 1/K
+poisson ratio = 0.3
+trough share = 0.1
+condition = room: shear modulus 800 MPa, yield shear 36 MPa, strain limit 0.4, modulus 2200 MPa, peel limit 60 MPa, temperature change -60 K
+condition = hot wet: shear modulus 300 MPa, yield shear 18 MPa, strain limit 0.9, modulus 800 MPa, peel limit 40 MPa, temperature change -20 K
+end of the bond

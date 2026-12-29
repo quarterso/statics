@@ -1,0 +1,14 @@
+statics belt 1
+kind = rope
+load = 20 kN
+acceleration = 0.5 m/s^2
+rope parts = 2
+rope diameter = 12 mm
+wire diameter = 0.8 mm
+metal area = 54 mm^2
+rope modulus = 83 GPa
+drum diameter = 400 mm
+breaking load = 85 kN
+required factor = 5
+allowable bearing pressure = 7 MPa
+end of the belt

@@ -1,0 +1,21 @@
+statics bevel gears 1
+title = invented 1 to 2 pair
+module = 4 mm
+pinion teeth = 20
+gear teeth = 40
+pressure angle = 20 deg
+face width = 25 mm
+pinion torque = 100 N*m
+safety factor = 1.2
+load factor = 1.5
+pinion geometry factor = 0.25
+gear geometry factor = 0.2
+contact geometry factor = 0.08
+pinion modulus = 206 GPa
+gear modulus = 206 GPa
+pinion poisson ratio = 0.3
+gear poisson ratio = 0.3
+pinion allowable bending stress = 250 MPa
+gear allowable bending stress = 250 MPa
+allowable contact stress = 1300 MPa
+end of the gears

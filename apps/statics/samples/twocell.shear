@@ -1,0 +1,22 @@
+Statics shear 1
+direct stress = walls and booms
+node = A: 0 mm, 0 mm
+node = B: 200 mm, 0 mm
+node = C: 500 mm, 0 mm
+node = D: 500 mm, 100 mm
+node = E: 200 mm, 100 mm
+node = F: 0 mm, 100 mm
+wall = A B: 1 mm
+wall = B C: 1 mm
+wall = C D: 1 mm
+wall = D E: 1 mm
+wall = E F: 1 mm
+wall = F A: 1 mm
+wall = B E: 2 mm
+cell = A B E F
+cell = B C D E
+shear x = 0 N
+shear y = 0 N
+torque = 1 kN·m
+shear modulus = 27 GPa
+end of the shear

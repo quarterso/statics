@@ -1,0 +1,20 @@
+Statics shear 1
+direct stress = idealised
+node = A: 0 mm, 0 mm
+node = B: 400 mm, 0 mm
+node = C: 400 mm, 200 mm
+node = D: 0 mm, 200 mm
+wall = A B: 2 mm
+wall = B C: 2 mm
+wall = C D: 2 mm
+wall = D A: 2 mm
+cell = A B C D
+shear x = 0 N
+shear y = 20 kN
+torque = 0 N·m
+at = 200 mm, 100 mm
+moment mx = 10 kN·m
+moment my = 0 N·m
+allowable direct stress = 50 MPa
+safety factor = 1.0
+end of the shear

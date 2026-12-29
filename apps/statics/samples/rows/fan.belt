@@ -1,0 +1,13 @@
+statics belt 1
+kind = belt
+small pulley = 125 mm
+large pulley = 315 mm
+centre distance = 600 mm
+small pulley speed = 1450 rpm
+power = 7.5 kW
+friction = 0.3
+groove angle = 38
+mass per length = 0.18 kg/m
+belts = 2
+allowable tension = 500 N
+end of the belt

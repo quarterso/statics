@@ -1,0 +1,37 @@
+Statics check sheet 1
+
+title = Wall bracket, first check
+company =
+by =
+material =
+source =
+E =
+yield =
+density =
+poisson =
+the same every way =
+
+[Beam]
+name = Arm of the bracket
+from = Made up for this example. The dimensions are those of the part: 65 mm from the wall plate to the middle of the hole, 60 mm wide, 8 mm thick
+Supports and load [how] = Cantilever, load at the free end
+Length [l] = 65 mm
+Total load [f] =
+Cross section [section] = Rectangular bar
+Width [b] = 60 mm
+Height, in the bending direction [h] = 8 mm
+Self-weight [weight] = Allow for it in the check
+Mass that it carries where the load is, for its natural frequency. 0 when none (optional) [kg] =
+Load type [change] = Not stated
+Safety factor, yield (min) [limit yield] = 2
+Deflection (max) [limit bend] = 0.5 mm
+Max bending stress (max) [limit stress] =
+Natural frequency with the mass that it carries (min) [limit shakes] =
+Fatigue, welds, notches, checked in document or drawing no. [seen notch] =
+Fatigue, welds, notches, does not apply because [na notch] =
+Supports and attachment, checked in document or drawing no. [seen held] =
+Supports and attachment, does not apply because [na held] =
+Local load on a thin wall, checked in document or drawing no. [seen web] =
+Local load on a thin wall, does not apply because [na web] =
+
+end of the sheet

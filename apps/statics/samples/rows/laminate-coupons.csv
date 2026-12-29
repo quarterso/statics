@@ -1,0 +1,74 @@
+property,state,environment,batch,strength (MPa)
+compression,open hole,cold dry,B1,307.0
+compression,open hole,cold dry,B2,313.4
+compression,open hole,cold dry,B3,317.0
+compression,open hole,cold dry,B3,319.7
+compression,open hole,cold dry,B1,321.9
+compression,open hole,cold dry,B2,323.9
+compression,open hole,cold dry,B2,325.7
+compression,open hole,cold dry,B3,327.5
+compression,open hole,cold dry,B1,329.2
+compression,open hole,cold dry,B1,330.8
+compression,open hole,cold dry,B3,332.5
+compression,open hole,cold dry,B2,334.3
+compression,open hole,cold dry,B2,336.1
+compression,open hole,cold dry,B1,338.1
+compression,open hole,cold dry,B3,340.3
+compression,open hole,cold dry,B3,343.0
+compression,open hole,cold dry,B2,346.6
+compression,open hole,cold dry,B1,353.0
+compression,open hole,hot wet,B1,230.9
+compression,open hole,hot wet,B2,236.2
+compression,open hole,hot wet,B3,239.1
+compression,open hole,hot wet,B3,241.4
+compression,open hole,hot wet,B1,243.3
+compression,open hole,hot wet,B2,244.9
+compression,open hole,hot wet,B2,246.4
+compression,open hole,hot wet,B3,247.9
+compression,open hole,hot wet,B1,249.3
+compression,open hole,hot wet,B1,250.7
+compression,open hole,hot wet,B3,252.1
+compression,open hole,hot wet,B2,253.6
+compression,open hole,hot wet,B2,255.1
+compression,open hole,hot wet,B1,256.7
+compression,open hole,hot wet,B3,258.6
+compression,open hole,hot wet,B3,260.9
+compression,open hole,hot wet,B2,263.8
+compression,open hole,hot wet,B1,269.1
+compression,impact,cold dry,B1,218.9
+compression,impact,cold dry,B2,224.8
+compression,impact,cold dry,B3,228.1
+compression,impact,cold dry,B3,230.5
+compression,impact,cold dry,B1,232.6
+compression,impact,cold dry,B2,234.4
+compression,impact,cold dry,B2,236.1
+compression,impact,cold dry,B3,237.7
+compression,impact,cold dry,B1,239.2
+compression,impact,cold dry,B1,240.8
+compression,impact,cold dry,B3,242.3
+compression,impact,cold dry,B2,243.9
+compression,impact,cold dry,B2,245.6
+compression,impact,cold dry,B1,247.4
+compression,impact,cold dry,B3,249.5
+compression,impact,cold dry,B3,251.9
+compression,impact,cold dry,B2,255.2
+compression,impact,cold dry,B1,261.1
+compression,impact,hot wet,B1,182.8
+compression,impact,hot wet,B2,187.6
+compression,impact,hot wet,B3,190.2
+compression,impact,hot wet,B3,192.2
+compression,impact,hot wet,B1,193.9
+compression,impact,hot wet,B2,195.4
+compression,impact,hot wet,B2,196.8
+compression,impact,hot wet,B3,198.1
+compression,impact,hot wet,B1,199.4
+compression,impact,hot wet,B1,200.6
+compression,impact,hot wet,B3,201.9
+compression,impact,hot wet,B2,203.2
+compression,impact,hot wet,B2,204.6
+compression,impact,hot wet,B1,206.1
+compression,impact,hot wet,B3,207.8
+compression,impact,hot wet,B3,209.8
+compression,impact,hot wet,B2,212.4
+compression,impact,hot wet,B1,217.2
+end of the coupons

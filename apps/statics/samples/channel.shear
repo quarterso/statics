@@ -1,0 +1,16 @@
+Statics shear 1
+direct stress = walls and booms
+node = A: 100 mm, 200 mm
+node = B: 0 mm, 200 mm
+node = C: 0 mm, 0 mm
+node = D: 100 mm, 0 mm
+wall = A B: 2 mm
+wall = B C: 2 mm
+wall = C D: 2 mm
+shear x = 0 N
+shear y = 10 kN
+torque = 0 N·m
+at = 0 mm, 100 mm
+allowable shear stress = 150 MPa
+safety factor = 1.5
+end of the shear

@@ -1,0 +1,16 @@
+Statics natural 1
+# An invented aluminium bracket, a cantilever, for trying `statics natural`.
+title = invented bracket
+type = beam
+supports = cantilever
+length = 0.40 m
+modulus = 70 GPa
+second moment = 6.667e-9 m4
+density = 2700 kg/m3
+area = 2.0e-4 m2
+depth = 20 mm
+modes = 3
+above = 100 Hz
+forcing frequency = 50 Hz
+separation = 20 percent
+end of the natural

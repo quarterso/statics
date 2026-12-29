@@ -1,0 +1,14 @@
+statics flat 1
+thickness = 2 mm
+inside radius = 3 mm
+k factor = 0.44
+base = 100 mm; 60 mm
+flange east = up 90 deg; 25 mm
+flange west = up 90 deg; 25 mm
+flange north = down 90 deg; 30 mm; up 90 deg; 15 mm
+hole = base; 50 mm; 30 mm; 6 mm
+hole = east 1; 14 mm; 30 mm; 4 mm
+min radius = 2 mm
+min flange = 8 mm
+min hole to bend = 4 mm
+end of the part

@@ -1,0 +1,19 @@
+statics cutout 1
+title = invented inspection hole
+plate width = 400 mm
+plate height = 300 mm
+plate thickness = 2 mm
+hole = ellipse
+hole width = 60 mm
+hole height = 40 mm
+doubler width = 20 mm
+doubler thickness = 2 mm
+doubler sides = two
+modulus = 70 GPa
+poisson ratio = 0.3
+stress x = 100 MPa
+stress y = 30 MPa
+shear = 20 MPa
+factor = 1.5
+allowable stress = 400 MPa
+end of the cutout

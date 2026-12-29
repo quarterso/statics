@@ -1,0 +1,12 @@
+Level,Part Number,Description,Value,Qty,DNP
+0,DR-100,Small drone (example data),,1,
+1,ARM-10,Arm assembly,,4,
+2,HW-M3X8,M3x8 screw,,3,
+2,MOT-2207,Motor 2207,,1,
+1,FC-20,Flight controller,,1,
+2,HW-M3X8,M3x8 screw,,4,
+2,C-0402-100N,Capacitor 0402,100nF,6,
+2,R-0402-4K7,Resistor 0402,4k7,2,
+2,R-0402-10K,Resistor 0402,10k,1,
+2,LED-0603,Status LED,,1,DNP
+2,J-SWD,SWD header,,1,

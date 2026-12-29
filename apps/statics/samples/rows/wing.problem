@@ -1,0 +1,15 @@
+statics problem 1
+number = NCR-7
+part = BR-100 revision C
+problem = bore 12.08 mm, drawing says 12.00 to 12.05 mm
+extent = 14 of 40 pieces of lot 3, all in the store
+found = 2026-12-01
+as of = 2026-12-20
+containment = lot 3 moved to the red shelf | R. Vale | 2026-12-02 | 2026-12-01
+cause = worn reamer past its count | reamer measured 12.07 mm
+escape cause = the plug gauge was out of date | label dated 2025-11
+fix = reamer changed and counted by the machine | R. Vale | 2026-12-10 | 2026-12-08
+proof = 40 bores measured, all inside | pass | 2026-12-12
+prevention = gauge list checked each month | T. Ost | 2026-12-15 | 2026-12-14
+closed by = M. Ray | 2026-12-16
+end of the problem

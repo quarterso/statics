@@ -1,0 +1,13 @@
+Statics review 1
+# MADE UP. The part, the people and the dates are invented to show the format.
+title = Preliminary design review of the bracket
+part = Bracket B-12, revision C
+entry: met | The requirements are signed off | Anna K | 2026-12-01
+entry: met | The load cases are written down | Ben R | 2026-12-02
+exit: met | The bolted joint is held with a sheet | Anna K | 2026-12-10
+exit: open | The stress check of the bracket is held | |
+decision: Use 6061-T6 and not 7075 | Anna K | 2026-12-03
+decision: Four M6 bolts of class 8.8 | Ben R | 2026-12-04
+point: open | Ask the supplier for the anodizing thickness | Ben R | 2026-12-20
+point: closed | Check that the drawing has the revision | Anna K | 2026-12-05
+end of the review

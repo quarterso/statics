@@ -1,0 +1,15 @@
+statics first article 1
+part number = 4711-20
+part name = invented plate
+revision = C
+serial number = 001
+report number = FAI-9
+drawing = plate.dxf
+note layer = NOTES
+general length = 0.2 mm
+general angle = 0.5 deg
+material = 7075-T6: certificate C-88
+process = anodise: specification A-1, by Shop 3, certificate C-90
+results = plate-results.csv
+signed = Ann Poe, 2026-12-20
+end of the first article

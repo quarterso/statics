@@ -1,0 +1,35 @@
+Statics check sheet 1
+
+title = Bracket on two fillet welds
+company =
+by =
+material = Steel S235, up to 16 mm thick
+source = Minimum yield strength for this thickness, EN 10025-2: metinvestholding.com/en/products/steel-grades/s235jr. E and ν: steelconstruction.info/topics/design/steel-material-properties. Density: orangebook.arcelormittal.com/node/178
+E = 210 GPa
+yield = 235 MPa
+density = 7.85 g/cm³
+poisson = 0.3
+the same every way = yes
+
+[Fillet weld]
+name = Bracket, two welds
+from = Made up for this sample. 20 kN hang 100 mm off the middle of two 80 mm welds, 60 mm apart
+Leg of each weld [h] = 5 mm
+Length of each weld [d] = 80 mm
+Distance between the two welds [b] = 60 mm
+Load, in the plane of the welds [f] = 20 kN
+Distance of the load from the middle of the two welds [a] = 100 mm
+Thickness of the thickest part that is joined [plate] = 10 mm
+Tensile strength of the weld metal: E70 electrode 482 MPa [su] = 482 MPa
+Load type [change] = Steady
+Safety factor, weld throat shear (min) [limit strength] = 1.5
+Weld leg against the least size (min) [limit size] = 1
+Largest throat shear stress (max) [limit shear] =
+Cyclic load (fatigue), checked in document or drawing no. [seen cycles] =
+Cyclic load (fatigue), does not apply because [na cycles] =
+Base metal at the weld: tearing along the fusion face, checked in document or drawing no. [seen base] =
+Base metal at the weld: tearing along the fusion face, does not apply because [na base] =
+Weld process, electrode and inspection, checked in document or drawing no. [seen joint] = Weld procedure WPS-12 and inspection report 3 (example, not a real document)
+Weld process, electrode and inspection, does not apply because [na joint] =
+
+end of the sheet

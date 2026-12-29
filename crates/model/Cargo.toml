@@ -1,0 +1,22 @@
+[package]
+name = "quarter-model"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+publish.workspace = true
+description = "Parts drawn in steps: a plain text file that a person, an agent and Git can read, and the solid it makes."
+
+[[bin]]
+name = "statics-part"
+path = "src/bin/part.rs"
+
+[dependencies]
+quarter-solid = { path = "../solid" }
+quarter-units = { path = "../units" }
+quarter-part = { path = "../part" }
+# The geometry engine of SolidCraft (Apache-2.0). Pinned: it changes daily. Only `solid.rs` names it.
+solidcore = { git = "https://github.com/tangency-labs/solidcore", rev = "d66368841166ee9a3690895f4c285dea3fa32feb" }
+solidcore-ops = { git = "https://github.com/tangency-labs/solidcore", rev = "d66368841166ee9a3690895f4c285dea3fa32feb" }
+solidcore-record = { git = "https://github.com/tangency-labs/solidcore", rev = "d66368841166ee9a3690895f4c285dea3fa32feb" }
+solidcore-step = { git = "https://github.com/tangency-labs/solidcore", rev = "d66368841166ee9a3690895f4c285dea3fa32feb" }
+solidcore-tess = { git = "https://github.com/tangency-labs/solidcore", rev = "d66368841166ee9a3690895f4c285dea3fa32feb" }

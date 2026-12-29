@@ -1,0 +1,33 @@
+Statics check sheet 1
+
+title = Fatigue of a bracket arm
+company =
+by =
+material = Steel 1040, cold-drawn (example)
+source = Shigley, 11th edition, problem 6-25: yield 490 MPa, tensile 590 MPa. E of steel
+E = 207 GPa
+yield = 490 MPa
+density =
+poisson = 0.3
+the same every way = yes
+
+[Fatigue of a part]
+name = Arm at its hole
+from = Made up for this sample. The stresses and the notch are an example, and not of a real part
+Kind of stress [load] = Bending
+Highest nominal stress, without the notch. Tension is positive [top] = 90 MPa
+Lowest nominal stress, without the notch. Negative when it turns round [low] = -30 MPa
+Shape at that place [shape] = Rectangular, and it does not rotate
+Width [b] = 25 mm
+Height [h] = 16 mm
+What is known of the notch [notch] = Theoretical notch factor Kt
+Theoretical notch factor Kt, from a chart [kt] = 1.8
+Notch sensitivity q, 0 to 1. Empty takes 1, the safe side (optional) [q] = 0.8
+Tensile strength of the steel, the least one [su] = 590 MPa
+Surface finish [surface] = Machined or cold-drawn
+Temperature of the part [heat_c] = 20 °C
+Reliability: how many of 100 parts have to hold [sure] = 99 %
+Safety factor, fatigue (min) [limit fatigue] = 1.6
+Safety factor, yield on the first cycle (min) [limit yield] = 2
+
+end of the sheet

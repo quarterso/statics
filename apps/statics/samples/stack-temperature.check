@@ -1,0 +1,18 @@
+Statics check sheet 1
+
+title = Example: a steel shaft in an aluminum housing, cold and warm
+company =
+by =
+
+[Tolerance stack]
+name = Shaft in the housing
+from = An example made up by Quarter for this app. At 20 °C both limits hold, and warm the gap is too large. Change a material or a temperature.
+Name of the gap [gap] = End play
+Smallest gap allowed (min) [limit least] = 0.2 mm
+Largest gap allowed (max) [limit most] = 0.55 mm
+Lowest temperature, °C. The sizes hold at 20 °C [cold] = -20 °C
+Highest temperature, °C [hot] = 80 °C
+Size 1: name | nominal | plus | minus | direction, +1 or -1 | material or expansion | its own temperatures [size 1] = Housing, depth | 100 | 0.05 | 0.05 | +1 | Aluminum 6061-T6 |
+Size 2: name | nominal | plus | minus | direction, +1 or -1 | material or expansion | its own temperatures [size 2] = Shaft, length | 99.6 | 0.05 | 0.05 | -1 | Steel S235 |
+
+end of the sheet

@@ -1,0 +1,59 @@
+name = "Motor mount"
+material = "Aluminum 6061-T6"
+
+[values]
+wide = "44 mm"
+thick = "4 mm"
+bolts = "16 mm"
+
+[[step]]
+name = "Plate"
+do = "extrude"
+on = "ground"
+by = "thick"
+shape = [{ rect = ["wide", "wide"] }]
+
+[[step]]
+name = "Shaft hole"
+do = "cut"
+on = "Plate.top"
+through = true
+shape = [{ circle = "8 mm" }]
+
+[[step]]
+name = "Motor bolts"
+do = "holes"
+on = "Plate.top"
+size = "M3"
+fit = "normal"
+depth = "through"
+head = "cap"
+at = [["bolts / 2", "0"]]
+
+[[step]]
+name = "All four"
+do = "pattern"
+count = "4"
+around = "z"
+steps = ["Motor bolts"]
+
+[[step]]
+name = "Frame screws"
+do = "holes"
+on = "Plate.top"
+size = "M3"
+fit = "normal"
+depth = "through"
+at = [["wide / 2 - 5 mm", "wide / 2 - 5 mm"], ["5 mm - wide / 2", "wide / 2 - 5 mm"], ["5 mm - wide / 2", "5 mm - wide / 2"], ["wide / 2 - 5 mm", "5 mm - wide / 2"]]
+
+[[step]]
+name = "Corners"
+do = "fillet"
+by = "5 mm"
+edges = ["Plate.side 1 & Plate.side 2", "Plate.side 2 & Plate.side 3", "Plate.side 3 & Plate.side 4", "Plate.side 1 & Plate.side 4"]
+
+[[step]]
+name = "Rim"
+do = "chamfer"
+by = "0.5 mm"
+edges = ["Plate.side 1 & Plate.top"]

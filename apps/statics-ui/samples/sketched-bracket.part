@@ -1,0 +1,76 @@
+name = "Sketched bracket"
+material = "Aluminum 6061-T6"
+
+[[step]]
+name = "Foot"
+do = "extrude"
+on = "ground"
+by = "8 mm"
+sketch = '''
+point a 80 0
+point b 80 50
+point c 0 50
+line front origin a
+line right a b
+line back b c
+line left c origin
+horizontal front
+vertical right
+horizontal back
+vertical left
+distance front = 80 mm
+distance right = 50 mm
+point h1 12 12
+point h2 68 12
+point h3 68 38
+point h4 12 38
+circle s1 h1 3.3
+circle s2 h2 3.3
+circle s3 h3 3.3
+circle s4 h4 3.3
+equal s1 s2
+equal s1 s3
+equal s1 s4
+radius s1 = 3.3 mm
+horizontal h1 h2
+vertical h2 h3
+horizontal h3 h4
+vertical h4 h1
+distance h1 left = 12 mm
+distance h1 front = 12 mm
+distance h3 right = 12 mm
+distance h3 back = 12 mm
+hole s1
+hole s2
+hole s3
+hole s4
+'''
+
+[[step]]
+name = "Wall"
+do = "extrude"
+on = "Foot.back"
+by = "8 mm"
+sketch = '''
+point w1 -24 -4
+point w2 24 -4
+point w3 24 56
+point w4 -24 56
+point m 0 56
+line low w1 w2
+line e1 w2 w3
+arc round m w3 w4
+line e2 w4 w1
+horizontal low
+vertical e1
+vertical e2
+tangent e1 round
+tangent e2 round
+circle eye m 8
+radius eye = 8 mm
+radius round = 24 mm
+vertical origin m
+distance origin low = 4 mm
+distance m low = 60 mm
+hole eye
+'''

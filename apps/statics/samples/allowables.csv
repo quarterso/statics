@@ -1,0 +1,5 @@
+material,temper,form,thickness from (mm),thickness to (mm),grain,property,basis,value (MPa),source
+7075,T7351,plate,6,25,L,Ftu,A,470,made-up book p1
+7075,T7351,plate,6,25,L,Ftu,B,490,made-up book p1
+7075,T7351,plate,26,50,L,Ftu,B,480,made-up book p2
+end of the allowables

@@ -1,0 +1,7 @@
+# Invented values for four invented materials, for trying `statics materials`. Type your own: Statics has no table of materials.
+material,modulus (GPa),strength (MPa),density (kg/m3),cost per kg
+alloy A,70,275,2700,3.1
+alloy B,205,350,7850,1.2
+alloy C,110,880,4430,28.0
+alloy D,3.5,70,1200,2.5
+end of the materials

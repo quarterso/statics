@@ -1,0 +1,10 @@
+statics dimensions 1
+features = x; left edge; hole 1; hole 2; right edge
+datum = left edge
+dimension = a; x; left edge; hole 1; 20 mm +/- 0.1 mm
+dimension = b; x; hole 1; hole 2; 40 mm basic
+dimension = c; x; left edge; right edge; 100 mm +0.2 mm -0 mm
+dimension = d; x; hole 2; right edge; 40 mm reference
+size = hole diameter; 6 mm to 6.1 mm
+geometric = hole 2; position 0.1 to A B
+end of the scheme

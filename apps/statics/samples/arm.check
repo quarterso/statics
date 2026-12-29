@@ -1,0 +1,83 @@
+Statics check sheet 1
+
+title = Arm of a small crane, first check
+company =
+by =
+material = Steel S235, up to 16 mm thick
+source = Minimum yield strength for this thickness, EN 10025-2: metinvestholding.com/en/products/steel-grades/s235jr. E and ν: steelconstruction.info/topics/design/steel-material-properties. Density: orangebook.arcelormittal.com/node/178
+E = 210 GPa
+yield = 235 MPa
+density = 7.85 g/cm³
+poisson = 0.3
+the same every way = yes
+
+[Beam]
+name = Arm
+from = Made up for this sample. 40 kg hang at the end, times 1.5 for a jerk
+Supports and load [how] = Cantilever, load at the free end
+Length [l] = 600 mm
+Total load [f] = 590 N
+Cross section [section] = Rectangular tube
+Width [b] = 30 mm
+Height, in the bending direction [h] = 50 mm
+Wall or flange thickness [t] = 3 mm
+Self-weight [weight] = Allow for it in the check
+Mass that it carries where the load is, for its natural frequency. 0 when none (optional) [kg] =
+Load type [change] = Not stated
+Safety factor, yield (min) [limit yield] = 2
+Deflection (max) [limit bend] = 1 mm
+Max bending stress (max) [limit stress] =
+Natural frequency with the mass that it carries (min) [limit shakes] =
+Fatigue, welds, notches, checked in document or drawing no. [seen notch] = Weld calculation 7, page 2 (example, not a real document)
+Fatigue, welds, notches, does not apply because [na notch] =
+Supports and attachment, checked in document or drawing no. [seen held] = Check 2 of this sheet
+Supports and attachment, does not apply because [na held] =
+Local load on a thin wall, checked in document or drawing no. [seen web] =
+Local load on a thin wall, does not apply because [na web] =
+
+[Bolted joint]
+name = Foot of the arm
+from = Made up for this sample. The upper two of four bolts take the moment: 354 N·m over 120 mm
+Thread [thread] = M8
+Property class or grade [class] = 8.8
+How the load goes to the bolts [layout] = Equally: the load goes through the middle of the bolts
+Number of bolts [n] = 2
+Tightened [tight] = By a torque
+Tightening torque [torque] = 16 N·m
+Total tensile load on the joint [pull] = 2950 N
+Total shear load on the joint [push] = 590 N
+Number of load cases [cases] = 1
+Nut factor K: about 0.2 dry, 0.11 to 0.15 oiled [k] = 0.2
+Coefficient of friction between the parts [mu] = 0.15
+Joint constant [parts] = Enter C
+Joint constant C: bolt stiffness / (bolt + member stiffness) [share] = 0.2
+Preload scatter, ±: 0.25 for a torque wrench on a lubricated bolt [scatter] = 0.25
+Fatigue of the bolt [fat_by] = Not worked out
+Change of temperature after tightening [heat] = Not included
+Pressure under the head [head_by] = Not worked out
+Thread stripping [nut_by] = Not worked out
+Load type [change] = Not stated
+If the joint slips: shear of the bolts and bearing in the holes [slip_by] = Leave it open
+Safety factor, bolt proof load (tension only) (min) [limit proof] = 1.1
+Safety factor, joint separation (min) [limit open] = 2
+Safety factor, joint slip (min) [limit slip] = 1.5
+Nominal preload / proof load (max) [limit use] =
+Safety factor, pressure under the head (min) [limit seat] =
+Safety factor, thread stripping (min) [limit thread] =
+Safety factor, fatigue of the bolt (min) [limit cycles] =
+Safety factor, bending of the plate (min) [limit plate] =
+Safety factor, bolt shear (min) [limit cut] =
+Safety factor, bolt under tension and shear (min) [limit both] =
+Safety factor, bearing and tear-out at the hole (min) [limit bear] =
+Cyclic load (fatigue), checked in document or drawing no. [seen cycles] =
+Cyclic load (fatigue), does not apply because [na cycles] =
+Thread stripping, checked in document or drawing no. [seen thread] =
+Thread stripping, does not apply because [na thread] =
+Bearing under the head, prying, checked in document or drawing no. [seen head] =
+Bearing under the head, prying, does not apply because [na head] =
+Fatigue of the plate and the wall, checked in document or drawing no. [seen wall] =
+Fatigue of the plate and the wall, does not apply because [na wall] =
+Bolt shear and hole bearing, checked in document or drawing no. [seen shear] =
+Bolt shear and hole bearing, does not apply because [na shear] =
+
+end of the sheet

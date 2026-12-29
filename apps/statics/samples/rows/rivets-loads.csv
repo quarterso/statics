@@ -1,0 +1,4 @@
+joint,fastener,sheet,diameter (mm),thickness (mm),shear (N),tension (N)
+J1,R1,sheet M,4,1.5,1000,0
+J2,R1,sheet M,4,2,800,400
+end of the loads

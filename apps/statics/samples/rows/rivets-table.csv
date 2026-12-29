@@ -1,0 +1,5 @@
+fastener,sheet,diameter (mm),thickness (mm),ultimate shear (N),yield shear (N),ultimate tension (N),yield tension (N),basis,source
+R1,sheet M,4,1,2000,1600,1200,900,B,made-up table
+R1,sheet M,4,2,3000,2600,2000,1500,B,made-up table
+R1,sheet M,5,2,4000,3000,,,S,made-up table
+end of the table

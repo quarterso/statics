@@ -1,0 +1,33 @@
+name = "Sketched plate"
+material = "Aluminum 6061-T6"
+
+[values]
+wide = "60 mm"
+high = "36 mm"
+
+[[step]]
+name = "Plate"
+do = "extrude"
+on = "ground"
+by = "6 mm"
+sketch = '''
+point p1 60 0
+line base origin p1
+horizontal base
+point p2 60 36
+line right p1 p2
+vertical right
+point p3 0 36
+line roof p2 p3
+horizontal roof
+line left p3 origin
+vertical left
+distance base = wide
+distance right = high
+point mid 30 18
+circle opening mid 8
+radius opening = 8 mm
+distance mid base = high / 2
+distance mid left = wide / 2
+hole opening
+'''

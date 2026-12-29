@@ -1,0 +1,14 @@
+statics linkage 1
+ground = A; 0 mm; 0 mm
+ground = D; 100 mm; 0 mm
+point = B; 0 mm; 30 mm
+point = C; 70 mm; 70 mm
+link = A; B; 30 mm
+link = B; C; 80 mm
+link = D; C; 70 mm
+drive = A; B; from 0 deg; to 360 deg
+load = C; 0 N; -100 N
+travel = C; at least 40 mm
+torque limit = 10 N*m
+link force limit = 500 N
+end of the linkage

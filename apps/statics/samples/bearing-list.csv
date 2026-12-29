@@ -1,0 +1,16 @@
+# MADE UP. These bearings do not exist and no number here is from a maker's catalogue.
+# They show the format. Replace every row with the numbers of your own bearings, from the maker's page.
+# C, C0 in N or kN, bore in mm, limiting speed in rpm. e, X, Y are for Fa/Fr over e (under it P = Fr). X0, Y0 are for the static load.
+# type is ball or roller (blank is ball). Fa/C0 from and to are where the e, X and Y of the row hold: leave them blank only if you know they hold.
+name,bore,C,C0,limiting speed,e,X,Y,X0,Y0,type,Fa/C0 from,Fa/C0 to
+MADE-UP-1,40 mm,60 kN,30 kN,10000,0.30,0.56,2.0,0.6,0.5,ball,,
+MADE-UP-2,40,60 kN,30 kN,10000,0.19,0.56,2.3,0.6,0.5,ball,,
+MADE-UP-3,40,30 kN,12 kN,10000,0.30,0.56,2.0,0.6,0.5,ball,,
+MADE-UP-4,40,60 kN,30 kN,500,0.30,0.56,2.0,0.6,0.5,ball,,
+MADE-UP-5,40,60 kN,6 kN,10000,0.30,0.56,2.0,0.6,0.5,ball,,
+MADE-UP-6,40,60 kN,30 kN,10000,0.30,0.56,2.0,0.6,0.5,ball,0.05,0.2
+MADE-UP-7,40,60 kN,30 kN,10000,0.30,0.56,,0.6,0.5,ball,,
+MADE-UP-8,50,70 kN,35 kN,9000,0.30,0.56,2.0,0.6,0.5,ball,,
+MADE-UP-9,40,6 kN,8 kN,10000,0.30,0.56,2.0,0.6,0.5,ball,,
+MADE-UP-10,40,40 kN,40 kN,8000,0.40,0.67,1.5,1.0,0.5,roller,,
+end of the list

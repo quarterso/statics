@@ -1,0 +1,15 @@
+statics layup 1
+title = invented skin with one drop
+laminate = 45/-45/0/90/0/0/90/0/-45/45
+ply thickness = 0.2 mm
+drop = 3 8; 10 mm
+symmetric = yes
+balanced = yes
+family min = 10 %
+same angle max = 3
+outer angles = 45 -45
+cover plies min = 1
+dropped at once max = 2
+taper ratio min = 20
+source = made-up rules
+end of the layup

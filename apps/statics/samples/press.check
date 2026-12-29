@@ -1,0 +1,39 @@
+Statics check sheet 1
+
+title = Gear hub on a motor shaft
+company =
+by =
+material = Steel S235, up to 16 mm thick
+source = Minimum yield strength for this thickness, EN 10025-2: metinvestholding.com/en/products/steel-grades/s235jr. E and ν: steelconstruction.info/topics/design/steel-material-properties. Density: orangebook.arcelormittal.com/node/178
+E = 210 GPa
+yield = 235 MPa
+density = 7.85 g/cm³
+poisson = 0.3
+the same every way = yes
+
+[Press fit]
+name = Gear hub, 12 mm shaft
+from = Made up for this sample. A 30 mm hub pressed 15 mm onto a 12 mm shaft, 25 N·m on it
+Diameter of the fit [d] = 12 mm
+Length of the fit [l] = 15 mm
+Outside diameter of the hub [od] = 30 mm
+Bore of a hollow shaft (leave empty for a solid one) [di] =
+Interference on the diameter: shaft larger than the hole by [dd] = 0.012 mm
+Largest interference, when the tolerances give a range. The one above is then the smallest (optional) [dx] =
+Coefficient of friction between shaft and hub, from your source [mu] = 0.12
+Highest coefficient of friction while it is pressed in (optional, for the pressing force) [mup] = 0.2
+Torque on the fit (optional) [tq] = 25 N·m
+Force along the shaft (optional) [ax] =
+Load type [change] = Steady
+Safety factor, yield (the weaker of hub and shaft) (min) [limit yield] = 1.2
+Safety factor, slip of the fit (min) [limit slip] = 1.5
+Contact pressure of the fit (max) [limit pressure] =
+Largest force to press the shaft in (max) [limit push] = 15000 N
+Surface roughness: part of the interference is smoothed away, checked in document or drawing no. [seen rough] =
+Surface roughness: part of the interference is smoothed away, does not apply because [na rough] =
+Hub ends: higher pressure, fretting and a notch, checked in document or drawing no. [seen ends] = Hub drawing H-204, sheet 2, chamfer and relief at the ends (example, not a real document)
+Hub ends: higher pressure, fretting and a notch, does not apply because [na ends] =
+Cyclic load (fatigue), checked in document or drawing no. [seen cycles] =
+Cyclic load (fatigue), does not apply because [na cycles] =
+
+end of the sheet

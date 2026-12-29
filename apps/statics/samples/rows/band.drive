@@ -1,0 +1,10 @@
+statics drive 1
+kind = band
+drum diameter = 300 mm
+band width = 50 mm
+friction = 0.25
+wrap angle = 270
+torque = 500 N*m
+pressure limit = 0.6 MPa
+band tension limit = 4 kN
+end of the drive

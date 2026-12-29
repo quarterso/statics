@@ -1,0 +1,4 @@
+part,limit (kN),ultimate (kN),yield (kN),special
+bracket,10,20,15,fitting+bearing
+panel,10,20,15,none
+end of the parts

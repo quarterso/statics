@@ -1,0 +1,61 @@
+Statics check sheet 1
+
+title = Arm of a small crane, first check
+company =
+by =
+material = Steel S235, up to 16 mm thick
+source = Least yield stress for this thickness, EN 10025-2: metinvestholding.com/en/products/steel-grades/s235jr. E and ν: steelconstruction.info/topics/design/steel-material-properties. Density: orangebook.arcelormittal.com/node/178
+E = 210 GPa
+yield = 235 MPa
+density = 7.85 g/cm³
+poisson = 0.3
+the same every way = yes
+
+[Beam]
+name = Arm
+from = Made up for this sample. 40 kg hang at the end, times 1.5 for a jerk
+Held and loaded [how] = Held at one end, loaded at the other
+Length [l] = 600 mm
+Load, all of it [f] = 590 N
+Cross section [section] = Box
+Width [b] = 30 mm
+Height, the way it bends [h] = 50 mm
+Wall, or flange [t] = 3 mm
+Its own weight [weight] = Leave room for it
+Its load [change] = Nobody said whether it changes
+Safety factor against yield, at least [limit yield] = 2
+Bends by, at most [limit bend] = 1 mm
+Largest stress, at most [limit stress] =
+Fatigue, welds, notches, checked in document or drawing no. [seen notch] = Weld calculation 7, page 2, made up for this sample
+Fatigue, welds, notches, does not apply because [na notch] =
+What holds it, checked in document or drawing no. [seen held] = Check 2 of this sheet
+What holds it, does not apply because [na held] =
+A load or a support on a thin wall, checked in document or drawing no. [seen web] =
+A load or a support on a thin wall, does not apply because [na web] =
+
+[Bolted joint]
+name = Foot of the arm
+from = Made up for this sample. The upper two of four bolts take the moment: 354 N·m over 120 mm
+Thread [thread] = M8
+Class [class] = 8.8
+How many bolts [n] = 2
+Tightened with [torque] = 16 N·m
+Pull on the joint, all of it [pull] = 2950 N
+Push across it, all of it [push] = 590 N
+Nut factor K: about 0.2 dry, 0.11 to 0.15 oiled [k] = 0.2
+Friction between the parts [mu] = 0.15
+Part of the pull that the bolt takes, C: its stiffness over that of bolt and parts together [share] = 0.2
+The tension may miss by: 0.25 for a torque wrench on an oiled bolt [scatter] = 0.25
+Its load [change] = Nobody said whether it changes
+Safety factor of the bolt against its proof stress, by tension alone, at least [limit proof] = 1.1
+Safety factor against opening, at least [limit open] = 2
+Safety factor against slipping, at least [limit slip] = 1.5
+Part of the proof load that tightening uses, at the nominal tension, at most [limit use] =
+Load that comes and goes, checked in document or drawing no. [seen cycles] =
+Load that comes and goes, does not apply because [na cycles] =
+Thread in the part or the nut, checked in document or drawing no. [seen thread] =
+Thread in the part or the nut, does not apply because [na thread] =
+Under the head, and a lever arm, checked in document or drawing no. [seen head] =
+Under the head, and a lever arm, does not apply because [na head] =
+
+end of the sheet

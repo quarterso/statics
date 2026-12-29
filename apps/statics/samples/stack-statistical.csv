@@ -1,0 +1,7 @@
+# Invented sizes in mm for `statics tolerance`: a gap that is a housing less a shoulder, a bearing and a spacer. Not a real part.
+name,nominal (mm),plus (mm),minus (mm),direction,distribution,sigma (mm),mean (mm)
+housing,30,0.10,0.10,adds,normal,0.03,30.01
+shoulder,12,0.05,0.05,subtracts,normal,0.015,
+bearing,17,0,0.12,subtracts,normal,0.03,16.95
+spacer,0.5,0.02,0.02,subtracts,uniform,,
+end of the sizes

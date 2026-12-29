@@ -1,0 +1,20 @@
+statics proposal 1
+title = invented bracket for a customer
+ask = mass: at most 1.2 kg, ours 1.1 kg, within 5 %, from CALC-3
+ask = load: at least 5 kN, ours 6 kN, within 10 %, from CALC-4
+quantity = 200
+currency = EUR
+cost once = tooling: 4000 to 6000
+cost each = machining: 10 to 11
+cost each = material: 2.5 to 3
+overhead = 15 %
+price each = 80
+profit wanted = 20 %
+step = design: 3 to 4 weeks
+step = tooling: 4 to 6 weeks, after design
+step = trial: 2 to 3 weeks, after design
+step = first parts: 2 to 3 weeks, after tooling and trial
+needed in = 14 weeks
+hours = 300 to 380 h
+hours free = 400 h
+end of the proposal

@@ -1,0 +1,10 @@
+statics drive 1
+kind = flywheel
+energy swing = 6 kJ
+mean speed = 300 rpm
+speed fluctuation = 0.05
+inertia = 100 kg*m^2
+rim diameter = 900 mm
+rim density = 7200 kg/m3
+allowable rim stress = 5 MPa
+end of the drive
