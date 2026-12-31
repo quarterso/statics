@@ -1,0 +1,21 @@
+statics assembly 1
+# Made up, to show the format. Change any line.
+ground = base
+place = base.pin: at 0 0 0, z 0 0 1, x 1 0 0
+place = base.rail: at 0 0 0, z 1 0 0, x 0 1 0
+place = crank.big: at 0 0 0, z 0 0 1, x 1 0 0
+place = crank.small: at 30 0 0, z 0 0 1, x 1 0 0
+place = rod.big: at 0 0 0, z 0 0 1, x 1 0 0
+place = rod.small: at 100 0 0, z 0 0 1, x 1 0 0
+place = piston.pin: at 0 0 0, z 0 0 1, x 1 0 0
+place = piston.rail: at 0 0 0, z 1 0 0, x 0 1 0
+joint = J1: kind hinge, on base.pin, part crank.big
+joint = J2: kind hinge, on crank.small, part rod.big
+joint = J3: kind hinge, on rod.small, part piston.pin
+joint = J4: kind slider, on base.rail, part piston.rail, from 60 mm, to 140 mm
+drive = J1: 0 deg to 180 deg in 6
+track = piston.pin
+box = crank: 0 -5 0 to 30 5 4
+box = rod: 0 -4 5 to 100 4 9
+box = piston: -20 -15 0 to 20 15 9
+end of the assembly

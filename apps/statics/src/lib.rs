@@ -206,12 +206,19 @@ pub mod topology;
 pub mod solidmesh;
 pub mod fe;
 pub mod partdrawing;
+pub mod partstress;
+/// The mesh that `partstress` makes of a part, and its sums.
+pub mod delaunay;
+pub mod tetshape;
+pub mod tetmesh;
+pub mod tetsolve;
 pub mod titleblock;
 pub mod machining;
 pub mod mould;
 pub mod facets;
 pub mod faces;
 pub mod callouts;
+pub mod cutfile;
 pub mod picture;
 pub mod stepedit;
 pub mod pick;
@@ -229,6 +236,8 @@ pub mod process;
 pub mod dfa;
 pub mod designs;
 pub mod advise;
+/// The calculations that are kept as a page of text, for the window.
+pub mod worksheets;
 
 pub mod rowsb;
 pub mod boardfit;

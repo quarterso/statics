@@ -13,7 +13,7 @@ use solidcore::kernel::UpstreamFixes;
 use solidcore::topology::{brep::seam_turn::turn_seam, edge};
 use solidcore_ops::provenance::{Carrier, FIRST_ID, Provenance};
 use solidcore_ops::query::Query;
-use solidcore_ops::sweep::{Curve, DraftCorner, extrude, revolve};
+use solidcore_ops::sweep::{Curve, DraftCorner, LoftSection, SweepFrame, extrude, loft, match_loft_sections, revolve, sweep_placed};
 use solidcore_ops::{Blend, BlendOptions, Body, BooleanOp, Corners, Order, affine, blend_ordered, boolean::boolean, make_cylinder, offset, session, tangent_chain};
 use solidcore_record::brep::{Brep as Record, Loop, Shell, Surface};
 
@@ -128,6 +128,7 @@ fn say(e: solidcore_ops::Error) -> String {
         E::NoEffect { .. } => "This step changes nothing.".into(),
         E::TooLarge { size, .. } if *size > 0. => format!("Too large. The maximum here is about {} mm.", quarter_units::number(*size)),
         E::TooLarge { .. } => "Too large.".into(),
+        E::SectionPastCorner { reach, radius, .. } => format!("The bend radius of {} mm is too small: the profile reaches {} mm in from the path.", quarter_units::number(*radius), quarter_units::number(*reach)),
         _ => { let s = e.to_string(); if s.len() > 220 { format!("{}…", s.chars().take(220).collect::<String>()) } else { s } }
     }
 }
@@ -254,7 +255,7 @@ impl Built {
 
     /// The drawing of a step, as lines in space, for the screen.
     pub fn sketch(&self, s: &Step) -> Vec<Vec<[f32; 3]>> {
-        let (Make::Pull { place, shapes, .. } | Make::Turn { place, shapes, .. }) = &s.make else { return vec![] };
+        let (Make::Pull { place, shapes, .. } | Make::Turn { place, shapes, .. } | Make::Sweep { place, shapes, .. } | Make::Loft { place, shapes, .. }) = &s.make else { return vec![] };
         let size = |t: &str| length(t, &self.values);
         let number = |t: &str| plain(t, &self.values);
         let state = State { planes: self.planes.clone(), ..State::default() };
@@ -1093,6 +1094,108 @@ fn step(mut s: State, x: &Step, size: &Sized, number: &Sized) -> Out<State> {
                 }
             }
         }
+        Make::Sweep { place, shapes, path, bend, cut } => {
+            let f = plane(&s, place, size)?;
+            let (all, notes) = rings(shapes, size, number)?;
+            s.notes = notes;
+            let zero = |t: &str| if t.trim().is_empty() { Ok(0.) } else { size(t) };
+            let mut points = vec![[0.; 3]];
+            for (i, p) in path.iter().enumerate() {
+                let at = |k: usize| zero(&p[k]).map_err(|e| format!("Path point {}: {e}", i + 1));
+                points.push([at(0)?, at(1)?, at(2)?]);
+            }
+            let bend = zero(bend).map_err(|e| format!("Bend radius: {e}"))?;
+            let legs = legs(&points, bend)?;
+            let y = f.y();
+            // A direction of the drawing, and a place, in space.
+            let way = |v: [f64; 3]| [0, 1, 2].map(|k| f.x[k] * v[0] + y[k] * v[1] + f.out[k] * v[2]);
+            let put = |v: [f64; 3]| add3(f.at, way(v), 1.);
+            let along: Vec<Curve> = legs.iter().map(|l| match *l {
+                Leg::Line(a, b) => Curve::Line { start: put(a), end: put(b) },
+                Leg::Arc { middle, axis, from, turn } => Curve::Arc { center: put(middle), axis: way(axis), reference: way(from), radius: bend, start: 0., end: turn },
+            }).collect();
+            let many = all.len() > 1;
+            let mut bodies = vec![];
+            for (i, (r, hole)) in all.iter().enumerate() {
+                let c: Vec<Curve> = r.iter().map(|(p, _)| curve(p, &f)).collect();
+                let (body, _, _) = sweep_placed(&c, &along, SweepFrame::Follow, true).map_err(say)?;
+                bodies.push((body, *hole, if many { format!("shape {}", i + 1) } else { "it".into() }));
+            }
+            let (tool, parts) = together(bodies)?;
+            // With the middle of its area on the path it has its area times the length of the path, whatever the bends.
+            let (area, long) = (crate::doc::outline::area(&all), legs.iter().map(|l| match *l { Leg::Line(a, b) => { let d = add3(b, a, -1.); dot(d, d).sqrt() } Leg::Arc { turn, .. } => bend * turn }).sum::<f64>());
+            let off = [true, false].map(|x| crate::doc::outline::moment(&all, x).abs() / area.abs().max(1e-12));
+            if off[0] < 1e-6 && off[1] < 1e-6 {
+                as_drawn(&tool, area.abs() * long)?;
+            }
+            // Where the path ends, which way it goes there, and the x of the drawing carried along to it.
+            let (mut last, mut x) = ([0., 0., 1.], [1., 0., 0.]);
+            for l in &legs {
+                match *l {
+                    Leg::Line(a, b) => { let d = add3(b, a, -1.); let l = dot(d, d).sqrt(); last = d.map(|v| v / l) }
+                    Leg::Arc { axis, turn, .. } => (last, x) = (turned(last, axis, turn), turned(x, axis, turn)),
+                }
+            }
+            let first = if points.len() > 1 && points[1][2] < 0. { -1. } else { 1. };
+            let (begin, finish) = (f.out.map(|v| -v * first), way(last));
+            let end = put(points[points.len() - 1]);
+            let count = std::cell::Cell::new(0);
+            name_faces(&tool, |r, _, i| {
+                let on = |at: [f64; 3], out: [f64; 3]| flat(r, i).is_some_and(|(p, n)| dot(n, out) > 0.999_999 && dot(add3(p, at, -1.), out).abs() < 1e-6);
+                if on(f.at, begin) {
+                    return format!("{name}.start");
+                }
+                if on(end, finish) {
+                    return format!("{name}.end");
+                }
+                count.set(count.get() + 1);
+                format!("{name}.side {}", count.get())
+            })?;
+            let faces = |out: [f64; 3]| if *cut { out.map(|v| -v) } else { out };
+            s.planes.insert(format!("{name}.start"), Frame { at: f.at, x: if dot(faces(begin), f.out) > 0. { f.x } else { f.x.map(|v| -v) }, out: faces(begin) });
+            s.planes.insert(format!("{name}.end"), Frame { at: end, x: way(x), out: faces(finish) });
+            join(&mut s, name, tool, parts, *cut, false)?;
+        }
+        Make::Loft { place, shapes, by, cut } => {
+            let f = plane(&s, place, size)?;
+            let (all, notes) = rings(shapes, size, number)?;
+            s.notes = notes;
+            let [(low, false), (high, false)] = &all[..] else { return Err("A loft goes from one outline to a second one. It needs two shapes, and neither is a hole.".into()) };
+            let far = more("Height", by)?;
+            // A cut goes into the face that it is drawn on.
+            let face = !FIRST.iter().any(|p| p.0 == place.on || place.on.is_empty());
+            let far = if *cut && face { -far } else { far };
+            let top = f.lifted(far);
+            let v3 = |p: [f64; 3]| solidcore_record::Vec3::new(p[0], p[1], p[2]);
+            let section = |r: &Ring, f: &Frame| LoftSection { plane: solidcore_record::Plane { origin: v3(f.at), x: v3(f.x), y: v3(f.y()) }, segs: r.iter().map(|(p, _)| segment(p)).collect() };
+            let given = [section(low, &f), section(high, &top)];
+            let matched = match_loft_sections(&given, 400).map_err(say)?.ok_or("These two outlines have too many corners for a loft.")?;
+            let walls = matched.iter().zip(&given).map(|(m, g)| m.segs.iter().map(|s| Curve::from_seg2(s, &g.plane)).collect::<Option<Vec<_>>>()).collect::<Option<Vec<_>>>().ok_or("A piece of an outline could not be placed.")?;
+            let tool = loft(&walls, 1, true).map_err(say)?;
+            // It cannot be more than the box around both outlines, nor nothing.
+            let every: Vec<[f64; 2]> = all.iter().flat_map(|r| crate::draw::points(&r.0)).collect();
+            let span = |k: usize| every.iter().fold((f64::MAX, f64::MIN), |m, p| (m.0.min(p[k]), m.1.max(p[k])));
+            let (across, along) = (span(0), span(1));
+            let (v, most) = (volume(&tool)?, (across.1 - across.0) * (along.1 - along.0) * far.abs());
+            if !(v > 0. && v <= most * 1.01) {
+                return Err(format!("The geometry engine failed at this step: it made {} mm³, and the box around both outlines has {} mm³.", quarter_units::number(v), quarter_units::number(most)));
+            }
+            let way = if far > 0. { f.out } else { f.out.map(|v| -v) };
+            let count = std::cell::Cell::new(0);
+            name_faces(&tool, |r, _, i| {
+                if let Some((_, n)) = flat(r, i) && dot(n, way).abs() > 0.999_999 {
+                    return format!("{name}.{}", if dot(n, way) > 0. { "top" } else { "bottom" });
+                }
+                count.set(count.get() + 1);
+                format!("{name}.side {}", count.get())
+            })?;
+            for (n, at, out) in [("top", top.at, way), ("bottom", f.at, way.map(|v| -v))] {
+                let out = if *cut { out.map(|v| -v) } else { out };
+                s.planes.insert(format!("{name}.{n}"), Frame { at, x: if dot(out, f.out) > 0. { f.x } else { f.x.map(|v| -v) }, out });
+            }
+            let whole = tool.copy().map_err(say)?;
+            join(&mut s, name, tool, vec![("it".into(), whole)], *cut, false)?;
+        }
         Make::Mirror { across } => {
             let n = match across.trim() { "" | "x" => [1., 0., 0.], "y" => [0., 1., 0.], "z" => [0., 0., 1.], o => return Err(format!("\"{o}\" is not a side to mirror to. It is x, y or z.")) };
             let b = s.body.take().ok_or("There is no solid to mirror yet.")?;
@@ -1111,6 +1214,93 @@ fn step(mut s: State, x: &Step, size: &Sized, number: &Sized) -> Out<State> {
         }
     }
     Ok(s)
+}
+
+/// A piece of a path, in the axes of the drawing that goes along it.
+enum Leg {
+    Line([f64; 3], [f64; 3]),
+    /// Its middle, the axis that it turns about, the way from its middle to where it begins, and how far it turns, in radians.
+    Arc { middle: [f64; 3], axis: [f64; 3], from: [f64; 3], turn: f64 },
+}
+
+/// A direction turned about a unit axis.
+fn turned(v: [f64; 3], axis: [f64; 3], by: f64) -> [f64; 3] {
+    let (s, c) = by.sin_cos();
+    let (side, along) = (cross(axis, v), dot(axis, v) * (1. - c));
+    [0, 1, 2].map(|k| v[k] * c + side[k] * s + axis[k] * along)
+}
+
+/// The straight pieces between these points, with a round of radius `bend` at each corner.
+fn legs(points: &[[f64; 3]], bend: f64) -> Out<Vec<Leg>> {
+    if points.len() < 2 {
+        return Err("The path has no point yet. Add one.".into());
+    }
+    let mut ways = vec![];
+    for (i, p) in points.windows(2).enumerate() {
+        let d = add3(p[1], p[0], -1.);
+        let l = dot(d, d).sqrt();
+        if l < 1e-6 {
+            return Err(format!("Path point {} is at the same place as the one before it.", i + 1));
+        }
+        ways.push((d.map(|v| v / l), l));
+    }
+    if ways[0].0[2].abs() < 0.999_999_999 {
+        return Err("The path has to leave the sketch plane at a right angle: the first point needs x 0 and y 0.".into());
+    }
+    let mut out = vec![];
+    // Where the piece before ends, and how much of this straight that took.
+    let (mut at, mut taken) = (points[0], 0.);
+    for i in 0..ways.len() {
+        let (u, long) = ways[i];
+        let Some((v, _)) = ways.get(i + 1).copied() else {
+            if long - taken < -1e-9 {
+                return Err(format!("The bend at path point {i} needs more length than there is behind it."));
+            }
+            if long - taken > 1e-9 {
+                out.push(Leg::Line(at, points[i + 1]));
+            }
+            break;
+        };
+        let axis = cross(u, v);
+        let sine = dot(axis, axis).sqrt();
+        let turn = sine.atan2(dot(u, v));
+        if turn < 1e-9 {
+            // Straight on.
+            out.push(Leg::Line(at, points[i + 1]));
+            (at, taken) = (points[i + 1], 0.);
+            continue;
+        }
+        if turn > std::f64::consts::PI - 1e-6 {
+            return Err(format!("The path turns back on itself at point {}.", i + 1));
+        }
+        if bend <= 0. {
+            return Err(format!("The path turns at point {}. Enter a bend radius greater than 0.", i + 1));
+        }
+        let back = bend * (turn / 2.).tan();
+        if long - taken - back < -1e-9 {
+            return Err(format!("A bend radius of {} mm does not fit at path point {}: the straight piece before it is too short.", quarter_units::number(bend), i + 1));
+        }
+        let begin = add3(points[i + 1], u, -back);
+        if long - taken - back > 1e-9 {
+            out.push(Leg::Line(at, begin));
+        }
+        let axis = axis.map(|x| x / sine);
+        // From where the round begins, its middle lies square to the way, on the side that it turns to.
+        let inward = cross(axis, u);
+        let middle = add3(begin, inward, bend);
+        out.push(Leg::Arc { middle, axis, from: inward.map(|x| -x), turn });
+        (at, taken) = (add3(points[i + 1], v, back), back);
+    }
+    Ok(out)
+}
+
+/// A piece of an outline as the engine takes it for a loft.
+fn segment(p: &Piece) -> solidcore_record::Seg2 {
+    let v = |p: [f64; 2]| solidcore_record::Vec2 { x: p[0], y: p[1] };
+    match *p {
+        Piece::Line(a, b) => solidcore_record::Seg2::Line { a: v(a), b: v(b) },
+        Piece::Arc(c, r, from, by) => solidcore_record::Seg2::Arc { center: v(c), radius: r, start: from, sweep: by },
+    }
 }
 
 /// A cut of an old file began 1 mm in front of its plane. Whether that took something away there.

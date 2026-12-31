@@ -1,0 +1,7 @@
+Statics section 1
+# Made up, to show the format. Change any line.
+title = invented L
+unit = mm
+wall: 0 | 0 | 60 | 0 | 4
+wall: 0 | 0 | 0 | 40 | 4
+end of the section

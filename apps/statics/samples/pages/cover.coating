@@ -1,0 +1,15 @@
+statics coating 1
+# Made up, to show the format. Change any line.
+base = steel
+salt spray = 200 h
+service temperature = 80 C
+mate potential = -0.75 V
+largest potential difference = 0.25 V
+strength of the part = 900 MPa
+hydrogen risk from = 1000 MPa
+outside size = 19.960 mm to 19.970 mm
+limits = 19.970 mm to 20.000 mm
+coating = zinc nickel: base steel, salt spray 720 h, temperature 200 C, thickness 8 um to 12 um, potential -0.80 V, hydrogen yes, source sheet 7
+coating = nickel: base steel + brass, salt spray 240 h, temperature 300 C, thickness 8 um to 12 um, potential -0.15 V, hydrogen no, source sheet 8
+coating = thin zinc: base steel, salt spray 96 h, temperature 100 C, thickness 4 um to 6 um, potential -1.00 V, hydrogen yes, source sheet 9
+end of the coating

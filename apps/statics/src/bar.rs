@@ -4,7 +4,7 @@
 pub use quarter_shell::font::width;
 
 /// The pages, as they stand in the bar.
-pub const PAGES: [&str; 7] = ["Inspect", "Draw", "Check", "Calculations", "Standard parts", "Compare BOMs", "Drawing"];
+pub const PAGES: [&str; 8] = ["Inspect", "Draw", "Check", "Calculations", "Standard parts", "Compare BOMs", "Drawing", "Stress"];
 const MENUS: [&str; 4] = ["File", "Edit", "View", "Help"];
 const GAP: f32 = 4.;
 /// A button with a sign and no words, such as Undo.

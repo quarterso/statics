@@ -1,0 +1,15 @@
+Statics lug 1
+# Made up, to show the format. Change any line.
+width = 22 mm
+hole diameter = 20 mm
+edge distance = 20 mm
+thickness = 6 mm
+tensile strength = 450 MPa
+bearing strength = 700 MPa
+shear strength = 270 MPa
+efficiency = simple conservative set
+axial load = 0 kN
+transverse load = 10 kN
+factor of safety = 1.5
+fitting factor = 1.15
+end of the lug

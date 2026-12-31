@@ -211,7 +211,7 @@ fn a_change_at_the_end_does_not_make_the_beginning_again() {
 #[test]
 fn a_file_with_a_mistake_says_where() {
     let bad = |t: &str| Doc::read(t).unwrap_err();
-    assert_eq!(bad("[[step]]\nname = \"A\"\ndo = \"fly\""), "A: \"fly\" is not something a step can do. It is extrude, cut, revolve, revolved cut, holes, fillet, chamfer, shell, pattern or mirror.");
+    assert_eq!(bad("[[step]]\nname = \"A\"\ndo = \"fly\""), "A: \"fly\" is not something a step can do. It is extrude, cut, revolve, revolved cut, sweep, swept cut, loft, lofted cut, holes, fillet, chamfer, shell, pattern or mirror.");
     assert_eq!(bad("[[step]]\nname = \"A\"\ndo = \"pull\""), "A: it has no shape.");
     assert!(bad("[[step]]\nname = \"A\"\ndo = \"round\"\nbay = 1").starts_with("A: \"bay\" is not known here."));
     assert!(bad("[[step]]\nname = \"A\"\ndo = \"round\"\n[[step]]\nname = \"A\"\ndo = \"round\"").starts_with("Two steps are called A."));
@@ -228,4 +228,63 @@ fn the_samples_of_statics_are_made_without_a_mistake() {
         println!("{} g", v / 1000. * density);
         assert!((v / 1000. * density - grams).abs() < grams * 0.5, "{} g", v / 1000. * density);
     }
+}
+
+fn one(step: &str) -> Built {
+    build(&format!("name = \"One\"\n[[step]]\nname = \"It\"\n{step}\n"))
+}
+
+/// A tube of 20 mm outside and 16 mm inside: 36 pi mm2. Its path goes 40 mm up, turns with a radius of 15 mm and goes on to x 50. The two straight pieces have
+/// 25 and 35 mm, and the round a quarter of a turn: 15 pi / 2 mm.
+#[test]
+fn a_sweep_has_its_area_times_the_length_of_its_path() {
+    let tube = "do = \"sweep\"\npath = [[0, 0, \"40 mm\"], [\"50 mm\", 0, \"40 mm\"]]\nbend = \"15 mm\"\nshape = [{ circle = \"20 mm\" }, { circle = \"16 mm\", hole = true }]";
+    let b = one(tube);
+    volume(&b, 36. * PI * (60. + 7.5 * PI));
+    let end = b.planes["It.end"];
+    assert!((0..3).all(|k| (end.at[k] - [50., 0., 40.][k]).abs() < 1e-9 && (end.out[k] - [1., 0., 0.][k]).abs() < 1e-9), "{:?} {:?}", end.at, end.out);
+    assert_eq!(b.planes["It.start"].out, [0., 0., -1.]);
+    assert!(b.faces.contains(&"It.start".to_string()) && b.faces.contains(&"It.end".to_string()), "{:?}", b.faces);
+    // Straight, it is an extrude.
+    volume(&one("do = \"sweep\"\npath = [[0, 0, \"30 mm\"]]\nshape = [{ rect = [\"10 mm\", \"4 mm\"] }]"), 1200.);
+}
+
+#[test]
+fn a_path_that_cannot_be_followed_says_why() {
+    for (path, bend, why) in [
+        ("[]", "", "The path has no point yet"),
+        ("[[\"5 mm\", 0, \"30 mm\"]]", "", "at a right angle"),
+        ("[[0, 0, \"30 mm\"], [\"30 mm\", 0, \"30 mm\"]]", "", "Enter a bend radius"),
+        ("[[0, 0, \"30 mm\"], [\"30 mm\", 0, \"30 mm\"]]", "40 mm", "does not fit at path point 1"),
+        ("[[0, 0, \"30 mm\"], [0, 0, \"10 mm\"]]", "2 mm", "turns back on itself"),
+        ("[[0, 0, \"30 mm\"], [\"30 mm\", 0, \"30 mm\"]]", "4 mm", "is too small"),
+    ] {
+        let b = one(&format!("do = \"sweep\"\npath = {path}\nbend = \"{bend}\"\nshape = [{{ circle = \"10 mm\" }}]"));
+        assert!(b.wrong.iter().any(|w| w.1.contains(why)), "{why}: {:?}", b.wrong);
+    }
+}
+
+/// From a square of 30 mm to one of 10 mm, 30 mm apart: 30 / 3 x (900 + 100 + 300) = 13 000 mm3.
+#[test]
+fn a_loft_between_two_squares_is_a_cut_pyramid() {
+    let squares = "by = \"30 mm\"\nshape = [{ rect = [\"30 mm\", \"30 mm\"] }, { rect = [\"10 mm\", \"10 mm\"] }]";
+    let b = one(&format!("do = \"loft\"\n{squares}"));
+    volume(&b, 13_000.);
+    assert_eq!((b.planes["It.top"].at, b.planes["It.top"].out), ([0., 0., 30.], [0., 0., 1.]));
+    let mut f = b.faces.clone();
+    f.sort();
+    assert_eq!(f, ["It.bottom", "It.side 1", "It.side 2", "It.side 3", "It.side 4", "It.top"]);
+    let b = one("do = \"loft\"\nby = \"30 mm\"\nshape = [{ rect = [\"30 mm\", \"30 mm\"] }]");
+    assert!(b.wrong[0].1.contains("It needs two shapes"), "{:?}", b.wrong);
+    // As a cut into the top of a block of 40 x 40 x 40 mm.
+    let b = build(&format!("name = \"Block\"\n[[step]]\nname = \"Block\"\ndo = \"extrude\"\nby = \"40 mm\"\nshape = [{{ rect = [\"40 mm\", \"40 mm\"] }}]\n[[step]]\nname = \"It\"\ndo = \"lofted cut\"\non = \"Block.top\"\n{squares}\n"));
+    volume(&b, 64_000. - 13_000.);
+}
+
+/// A circle to a square has no short formula. It lies between the two, and its surface is closed.
+#[test]
+fn a_loft_from_a_square_to_a_circle_is_closed() {
+    let b = one("do = \"loft\"\nby = \"60 mm\"\nshape = [{ rect = [\"60 mm\", \"60 mm\"] }, { circle = \"40 mm\" }]");
+    assert_eq!((b.wrong.len(), b.look.loose, b.pieces), (0, 0, 1), "{:?}", b.wrong);
+    assert!(b.volume.is_some_and(|v| v > PI * 400. * 60. && v < 3600. * 60.), "{:?}", b.volume);
 }

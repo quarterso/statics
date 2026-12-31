@@ -1,0 +1,38 @@
+name = "Bent pipe with a flange"
+material = "Stainless steel 304"
+rules = 2
+
+[values]
+outside = "25 mm"
+wall = "2 mm"
+bend = "50 mm"
+
+[[step]]
+name = "Pipe"
+do = "sweep"
+on = "ground"
+bend = "bend"
+path = [["0", "0", "80 mm"], ["120 mm", "0", "80 mm"], ["120 mm", "100 mm", "80 mm"]]
+shape = [
+    { circle = "outside" },
+    { circle = "outside - 2 * wall", hole = true },
+]
+
+[[step]]
+name = "Flange"
+do = "extrude"
+on = "ground"
+by = "8 mm"
+shape = [
+    { circle = "70 mm" },
+    { circle = "outside - 2 * wall", hole = true },
+]
+
+[[step]]
+name = "Screws"
+do = "holes"
+on = "Flange.top"
+size = "M6"
+fit = "normal"
+depth = "through"
+at = [["25 mm", "0"], ["0", "25 mm"], ["-25 mm", "0"], ["0", "-25 mm"]]

@@ -24,6 +24,7 @@ pub enum Page {
     Stock,
     Lists,
     Paper,
+    Stress,
 }
 
 pub struct Part {
@@ -52,6 +53,9 @@ pub struct Statics {
     /// The drawing of a part with its title block, and the job that makes its sheet.
     pub paper: Option<crate::drawing::Paper>,
     pub papering: Option<quarter_kit::work::Job>,
+    /// The part whose stress is worked out, and the job that reads it or solves it.
+    pub stress: Option<crate::stress::Strain>,
+    pub straining: Option<quarter_kit::work::Job>,
     /// Which sum, and for each the choices and boxes, kept while the app runs.
     pub sum: usize,
     pub picks: HashMap<(usize, &'static str), usize>,
@@ -77,6 +81,12 @@ pub struct Statics {
     /// The V-n file that is open on the Calculations page, and whether that page shows it.
     pub vn: Option<crate::vn::Shown>,
     pub vn_on: bool,
+    /// The calculations that are kept as text and are open, which one is shown on the Calculations page, and the one that is worked out.
+    pub written: Vec<crate::written::Written>,
+    pub written_on: Option<usize>,
+    pub writing: Option<quarter_kit::work::Job>,
+    /// The clash check that runs.
+    pub clashing: Option<quarter_kit::work::Job>,
     pub recent: Vec<PathBuf>,
     pub notice: Option<(String, bool)>,
     /// Which group of examples is shown on the Examples page.
@@ -233,6 +243,7 @@ pub fn offered(id: &str, here: &Here) -> bool {
         "edit.undo" | "edit.redo" => here.page == Page::Check && here.sheet || here.page == Page::Draw && here.drawing || here.page == Page::Paper && here.paper,
         "view.fit" => here.view || here.page == Page::Paper && here.paper,
         "view.cut" => here.view,
+        "file.report" if here.page == Page::Stress => here.view,
         _ if id.starts_with("look.") => here.view,
         _ => report_offered(id, here.page == Page::Check, here.sheet),
     }
@@ -271,6 +282,7 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("view.lists", "Compare BOMs", "ctrl-5"),
     ("view.check", "Check part", "ctrl-6"),
     ("view.paper", "Drawing", "ctrl-7"),
+    ("view.stress", "Stress in a part", "ctrl-8"),
     ("view.fit", "Zoom to fit", "f"),
     ("view.cut", "Section view", "x"),
     ("look.corner", "Corner view", "1"),
@@ -320,7 +332,7 @@ impl Statics {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         quarter_kit::keep_focus(&focus, window, cx);
-        let mut s = Statics { focus, menu, theme, page: Page::Home, room: 1000., wide: 1360., part: None, drawing: None, check: None, paper: None, papering: None, sum: 0, picks: HashMap::new(), boxes: HashMap::new(), open_choice: None, stock: None, lists: None, lists_of: None, lists_shown: LISTS_STEP, comparing: None, bearings: None, bearings_of: None, bearings_told: String::new(), mass_told: String::new(), bearings_all: false, vn: None, vn_on: false, recent, notice: None, group: 0, dock: first_dock(quarter_kit::settings::quarter_dir().map(|d| d.join("Statics").join("dock.json"))), mass_hidden: false,
+        let mut s = Statics { focus, menu, theme, page: Page::Home, room: 1000., wide: 1360., part: None, drawing: None, check: None, paper: None, papering: None, stress: None, straining: None, sum: 0, picks: HashMap::new(), boxes: HashMap::new(), open_choice: None, stock: None, lists: None, lists_of: None, lists_shown: LISTS_STEP, comparing: None, bearings: None, bearings_of: None, bearings_told: String::new(), mass_told: String::new(), bearings_all: false, vn: None, vn_on: false, written: vec![], written_on: None, writing: None, clashing: None, recent, notice: None, group: 0, dock: first_dock(quarter_kit::settings::quarter_dir().map(|d| d.join("Statics").join("dock.json"))), mass_hidden: false,
             // A test keeps nothing unless it says where.
             drafts: if cfg!(test) { Default::default() } else { quarter_kit::drafts::Keeper::new("Statics") }, _seen: seen };
         quarter_kit::drafts::follow(cx, |s| &mut s.drafts, Statics::unsaved_work);
@@ -344,9 +356,9 @@ impl Statics {
         quarter_kit::titlebar::before_close_ask_then(
             window,
             cx,
-            move |cx| ask.update(cx, |s, _| s.close_question()).ok().flatten(),
+            move |cx| ask.update(cx, |s, cx| s.close_question(cx)).ok().flatten(),
             // Saved at once when the part or the sheet has a place of its own, else the dialog asks for one and the window stays.
-            move |_, cx| save.update(cx, |s, cx| { s.save_unsaved(cx); s.close_question().is_none() }).unwrap_or(false),
+            move |_, cx| save.update(cx, |s, cx| { s.save_unsaved(cx); s.close_question(cx).is_none() }).unwrap_or(false),
             move |_, cx| _ = gone.update(cx, |s, _| s.drafts.forget()),
         );
         // The files behind the answers are looked at, so that a change needs no click. Also while another window is in front: the
@@ -398,6 +410,12 @@ impl Statics {
                     v.again(cx);
                 });
             }
+            if let Some(s) = &self.stress {
+                s.theme(&t, cx);
+            }
+            for w in &self.written {
+                w.area.update(cx, |a, _| a.theme = t.clone());
+            }
             // Its boxes are made again, in the new colors.
             self.draw_boxes(cx);
             for p in self.part.iter().map(|p| &p.page).chain(self.check.iter().filter_map(|k| k.look())) {
@@ -435,7 +453,7 @@ impl Statics {
     // ---------- parts
 
     /// Asks for files: one, or with `two` the older one and then the newer one.
-    fn ask(&mut self, two: bool, cx: &mut Context<Self>, done: impl FnOnce(&mut Self, Vec<PathBuf>, &mut Context<Self>) + 'static) {
+    pub(crate) fn ask(&mut self, two: bool, cx: &mut Context<Self>, done: impl FnOnce(&mut Self, Vec<PathBuf>, &mut Context<Self>) + 'static) {
         let rx = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: two, prompt: Some("Open".into()) });
         cx.spawn(async move |this, cx| {
             if let Ok(Ok(Some(p))) = rx.await {
@@ -601,7 +619,10 @@ impl Statics {
             return;
         }
         if !quarter_solid::reads(&name_of(&path)) {
-            return self.say(format!("{} is not a supported file type. Supported: Statics parts and calculation sheets, V-n files (.vn), STEP, STL, 3MF and OBJ, and BOMs as CSV.", name_of(&path)), false, cx);
+            if self.written_open(&path, cx) {
+                return;
+            }
+            return self.say(format!("{} is not a supported file type. Supported: Statics parts and calculation sheets, V-n files (.vn), the pages of Calculations, STEP, STL, 3MF and OBJ, and BOMs as CSV.", name_of(&path)), false, cx);
         }
         self.remember(&path);
         self.show(name_of(&path), Some(path.clone()), None, move || quarter_kit::disk::read_whole(&path, quarter_kit::disk::LARGEST_PART).map(|b| (b, None)), cx);
@@ -644,23 +665,32 @@ impl Statics {
         } else if let Some(p) = self.paper.as_mut().filter(|p| p.is_dirty()) {
             p.save_next = true;
         }
-        if !part && !sheet && !paper {
+        let page = self.written_unsaved(cx).filter(|_| !part && !sheet && !paper);
+        if let Some(kind) = page {
+            (self.page, self.vn_on, self.written_on) = (Page::Sums, false, Some(kind));
+            self.written_save(kind, cx);
+        }
+        if !part && !sheet && !paper && page.is_none() {
             self.say("Nothing to save: no part or sheet has changes.", true, cx);
         }
         cx.notify();
     }
 
     /// All that is in no file yet.
-    pub fn unsaved_work(&self, _: &gpui::App) -> Vec<Work> {
+    pub fn unsaved_work(&self, cx: &gpui::App) -> Vec<Work> {
         // The drawing of a new part comes back only with its part, so that is kept too, also when nothing was changed on it.
         let drawn = self.paper.as_ref().is_some_and(|p| p.of_drawn() && p.is_dirty());
         let part = self.drawing.as_ref().filter(|d| d.dirty || drawn && d.path.is_none()).map(|d| Work { file: d.path.clone().unwrap_or_else(|| unfiled("part")), text: d.doc.write(), was: d.base.clone() });
-        part.into_iter().chain(self.check.as_ref().and_then(|k| k.work())).chain(self.paper_work()).collect()
+        part.into_iter().chain(self.check.as_ref().and_then(|k| k.work())).chain(self.paper_work()).chain(self.written_work(cx)).collect()
     }
 
     /// At a start with no file: a new sheet or part that was never saved is opened again, and work in files is named.
     pub fn restore_left(&mut self, cx: &mut Context<Self>) {
         let mut lost = vec![];
+        let pages = self.written_left(cx);
+        if !pages.is_empty() {
+            lost.push(format!("What you had not saved is back on the Calculations page: {}.", pages.join(", ")));
+        }
         let sheet = self.bring_back_new_sheet(&mut lost, cx);
         if let Some(d) = self.drafts.find(&unfiled("part"), "") {
             match quarter_model::Doc::read(&d.text) {
@@ -806,14 +836,17 @@ impl Statics {
     }
 
     /// What is not saved, for the question when the window closes: None when nothing would be lost.
-    pub fn close_question(&self) -> Option<String> {
+    pub fn close_question(&self, cx: &gpui::App) -> Option<String> {
         if self.drawing.as_ref().is_some_and(|d| d.dirty) {
             return Some("this part".into());
         }
         if self.paper.as_ref().is_some_and(|p| p.is_dirty()) {
             return Some("this drawing".into());
         }
-        self.check.as_ref().is_some_and(|k| k.is_dirty()).then(|| "this sheet".to_string())
+        if self.check.as_ref().is_some_and(|k| k.is_dirty()) {
+            return Some("this sheet".into());
+        }
+        self.written_unsaved(cx).map(|_| "this calculation".to_string())
     }
 
     /// Saves what has changed, whichever page is in front: the drawn part, then the calculation sheet. What is saved is
@@ -1114,6 +1147,7 @@ impl Statics {
             Page::Part => self.part.as_ref().map(|p| p.page.read(cx).view.clone()),
             Page::Draw => self.drawing.as_ref().map(|d| d.view.clone()),
             Page::Check => self.check.as_ref().and_then(|k| k.look()).map(|p| p.read(cx).view.clone()),
+            Page::Stress => self.stress.as_ref().map(|s| s.view.clone()),
             _ => None,
         };
         match (id, view) {
@@ -1133,6 +1167,12 @@ impl Statics {
             ("file.save", _) if self.page == Page::Draw && self.drawing.is_some() => self.draw_save("part", cx),
             ("file.save", _) if self.page == Page::Check && self.check.is_some() => self.check_save(cx),
             ("file.save", _) if self.page == Page::Paper && self.paper.is_some() => self.paper_ask_save(cx),
+            ("file.save", _) if self.page == Page::Sums && self.written_on.is_some() => {
+                if let Some(kind) = self.written_on {
+                    self.written_save(kind, cx);
+                }
+            }
+            ("file.save", _) if self.page == Page::Stress && self.stress.is_some() => self.stress_save(false, cx),
             ("file.save", _) => self.save_unsaved(cx),
             ("file.drawing", _) if self.page == Page::Part && self.part_step().is_some() => {
                 let step = self.part_step();
@@ -1146,6 +1186,8 @@ impl Statics {
             ("file.svg", _) => self.paper_export("svg", cx),
             ("edit.undo" | "edit.redo", _) if self.page == Page::Paper && self.paper.is_some() => self.paper_undo(id == "edit.undo", cx),
             ("view.paper", _) => self.paper_front(cx),
+            ("view.stress", _) => self.stress_front(cx),
+            ("file.report", _) if self.page == Page::Stress => self.stress_save(true, cx),
             ("view.fit", _) if self.page == Page::Paper && self.paper.is_some() => {
                 if let Some(p) = &self.paper {
                     p.view.update(cx, |v, cx| v.fit(cx));
@@ -1156,7 +1198,7 @@ impl Statics {
             ("file.new", _) => self.leave(cx, |s, cx| s.draw_new(cx)),
             ("file.report" | "file.excel", _) if self.page == Page::Check && self.check.is_some() => self.check_report(if id == "file.report" { As::Page } else { As::Excel }, cx),
             ("file.copy-result", _) if self.page == Page::Check && self.check.is_some() => self.check_report(As::Text, cx),
-            ("file.copy-result", _) if self.page == Page::Sums && !self.vn_on => self.copy_sum(cx),
+            ("file.copy-result", _) if self.page == Page::Sums && !self.vn_on && self.written_on.is_none() => self.copy_sum(cx),
             ("file.copy-result", _) if self.page == Page::Part && self.part.as_ref().and_then(|p| p.mass.as_ref()).is_some_and(|m| m.assembly) => self.mass_copy(cx),
             ("file.copy-result", _) => self.say("Only the result of a calculation sheet or the mass of an assembly is copied. Open a sheet on the Check page first.", false, cx),
             ("file.report" | "file.excel", _) => self.say("Reports are saved from a calculation sheet. Open or start one on the Check page first.", false, cx),
@@ -1235,7 +1277,7 @@ mod silent_tests {
     fn a_command_with_nothing_to_work_on_says_why(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| quarter_kit::settings::init("Statics", &[], cx));
         let (s, cx) = cx.add_window_view(|window, cx| Statics::new(None, window, cx));
-        for page in [Page::Home, Page::Part, Page::Draw, Page::Check, Page::Sums, Page::Lists, Page::Paper] {
+        for page in [Page::Home, Page::Part, Page::Draw, Page::Check, Page::Sums, Page::Lists, Page::Paper, Page::Stress] {
             for id in ["file.compare", "file.save", "file.report", "file.excel", "file.copy-result", "file.step", "file.stl", "file.drawing", "file.pdf", "file.dxf", "file.svg", "edit.undo", "edit.redo", "view.fit", "view.cut", "look.front"] {
                 s.update_in(cx, |s, w, cx| {
                     (s.page, s.notice) = (page, None);

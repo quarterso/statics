@@ -9,6 +9,11 @@ pub const STANDS: &[u8] = include_bytes!("../../../crates/solid/tests/step/stand
 pub const WALL_BRACKET: &[u8] = include_bytes!("../samples/wall-bracket.step");
 pub const WALL_BRACKET_SHEET: &str = include_str!("../samples/wall-bracket.check");
 
+/// A bracket with an L for its side: four holes in its wall, one in its arm, and a round in the corner. Drawn in Statics: `samples/l-bracket.part` is its drawing. Made up by us.
+pub const L_BRACKET: &[u8] = include_bytes!("../samples/l-bracket.step");
+/// The page that works out its stress: held at the four screws, with a load on the arm.
+pub const L_BRACKET_STRESS: &str = include_str!("../samples/pages/l-bracket.partstress");
+
 /// A check sheet with a beam and a bolted joint.
 pub const SHEET: &str = include_str!("../samples/arm.check");
 

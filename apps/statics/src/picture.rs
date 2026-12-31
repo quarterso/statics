@@ -30,7 +30,7 @@ fn chunk(out: &mut Vec<u8>, name: &[u8; 4], data: &[u8]) {
 }
 
 /// One picture, or several that follow each other, `wait` hundredths of a second each. The pixels are blue, green, red and one more.
-fn png(w: usize, h: usize, frames: &[Vec<u8>], wait: u16) -> Result<Vec<u8>, String> {
+pub(crate) fn png(w: usize, h: usize, frames: &[Vec<u8>], wait: u16) -> Result<Vec<u8>, String> {
     let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
     let mut head = vec![];
     head.extend((w as u32).to_be_bytes());

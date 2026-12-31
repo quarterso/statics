@@ -1,0 +1,20 @@
+statics transmission 1
+# Made up, to show the format. Change any line.
+power = 5 kW
+speed = 1450 rpm
+efficiency = 98 percent
+life = 20000 h
+modules = 2 2.5 3 4 5
+shaft sizes = 20 25 30 35 40 50
+bearing = 6205: bore 25 mm, C 14 kN
+stage = 1: pinion teeth 20, gear teeth 60, width 10, load factor 1.8, pinion J 0.34, gear J 0.41
+gear modulus = 206 GPa
+gear poisson ratio = 0.3
+allowable bending stress = 300 MPa
+allowable contact stress = 1100 MPa
+shaft = 1: span 120 mm, pinion at 60 mm
+shaft = 2: span 120 mm, gear at 60 mm
+allowable shaft stress = 60 MPa
+bending notch factor = 2
+torsion notch factor = 1.6
+end of the transmission

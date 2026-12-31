@@ -1,0 +1,33 @@
+{
+  "name": "Statics",
+  "about": "for mechanical parts: open, measure and compare them, and do the sums",
+  "bundle_id": "quarter.statics",
+  "window_id": "quarter.statics",
+  "packages": [
+    "statics-ui",
+    "statics",
+    "quarter-launch"
+  ],
+  "versions": [
+    "apps/statics-ui",
+    "apps/statics"
+  ],
+  "window": "statics-app",
+  "beside": {
+    "cli/statics": "statics",
+    "statics-part": "quarter-launch"
+  },
+  "try": [
+    "cli/statics",
+    "apps/statics"
+  ],
+  "ico": "apps/statics-ui/assets/statics.ico",
+  "nsis": {
+    "TOOL": "statics",
+    "CLI": "statics-part.exe",
+    "OPENS": "step",
+    "OPENS2": "stp",
+    "OPENS3": "stl",
+    "OPENS4": "part"
+  }
+}

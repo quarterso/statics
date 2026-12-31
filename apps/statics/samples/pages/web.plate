@@ -1,0 +1,11 @@
+Statics plate 1
+# Made up, to show the format. Change any line.
+length = 300 mm
+width = 100 mm
+thickness = 3 mm
+E = 210 GPa
+nu = 0.3
+edges = simply supported
+compression = 10 MPa
+elastic limit = 235 MPa
+end of the plate

@@ -62,11 +62,15 @@ pub struct Form {
     pub datums: Vec<[String; 2]>,
     /// Its name, and the rest of its line.
     pub tolerances: Vec<[String; 2]>,
+    /// The sizes that a person placed: name, and the rest of the line.
+    pub sizes: Vec<[String; 2]>,
+    /// The section in place of the right view, as its letter and the rest of its line. One at most.
+    pub section: Vec<[String; 2]>,
 }
 
 impl Default for Form {
     fn default() -> Form {
-        Form { text: Default::default(), scale: String::new(), third: true, sheet: "A3".into(), changes: vec![], datums: vec![], tolerances: vec![] }
+        Form { text: Default::default(), scale: String::new(), third: true, sheet: "A3".into(), changes: vec![], datums: vec![], tolerances: vec![], sizes: vec![], section: vec![] }
     }
 }
 
@@ -96,7 +100,9 @@ impl Form {
             match i.key.as_str() {
                 "datum" => f.datums.push([name, rest.strip_prefix("on ").unwrap_or(&rest).trim().to_string()]),
                 "tolerance" => f.tolerances.push([name, rest]),
-                o => return Err(format!("line {}: \"{o}\" is not known. Known lines: datum, tolerance.", i.line)),
+                "size" => f.sizes.push([name, rest]),
+                "section" => f.section.push([name, rest]),
+                o => return Err(format!("line {}: \"{o}\" is not known. Known lines: datum, tolerance, size, section.", i.line)),
             }
         }
         Ok(f)
@@ -120,13 +126,15 @@ impl Form {
 
     /// The file of the callouts. None when there is none.
     pub fn calls_text(&self) -> Option<String> {
-        (!self.datums.is_empty() || !self.tolerances.is_empty()).then(|| self.calls())
+        (!self.datums.is_empty() || !self.tolerances.is_empty() || !self.sizes.is_empty() || !self.section.is_empty()).then(|| self.calls())
     }
 
     fn calls(&self) -> String {
         let mut out = format!("{}\n", callouts::HEADER);
         self.datums.iter().for_each(|d| out += &format!("datum = {}: on {}\n", d[0], d[1]));
         self.tolerances.iter().for_each(|t| out += &format!("tolerance = {}: {}\n", t[0], t[1]));
+        self.sizes.iter().for_each(|s| out += &format!("size = {}: {}\n", s[0], s[1]));
+        self.section.iter().for_each(|s| out += &format!("section = {}: {}\n", s[0], s[1]));
         out + callouts::END + "\n"
     }
 
@@ -168,7 +176,7 @@ impl Form {
     }
 
     fn to_json(&self, exported: Option<&Exported>, of: &str) -> String {
-        serde_json::json!({"of": of, "text": self.text.to_vec(), "scale": self.scale, "third": self.third, "sheet": self.sheet, "changes": self.changes, "datums": self.datums, "tolerances": self.tolerances, "exported": exported.map(|e| vec![e.revision.clone(), e.file.clone(), e.sha256.clone()])}).to_string()
+        serde_json::json!({"of": of, "text": self.text.to_vec(), "scale": self.scale, "third": self.third, "sheet": self.sheet, "changes": self.changes, "datums": self.datums, "tolerances": self.tolerances, "sizes": self.sizes, "section": self.section, "exported": exported.map(|e| vec![e.revision.clone(), e.file.clone(), e.sha256.clone()])}).to_string()
     }
 
     /// What was typed last time and not saved: the form, what was exported, and the part it was of.
@@ -177,7 +185,10 @@ impl Form {
         let words = |k: &str| v[k].as_str().map(str::to_string);
         let all: Vec<String> = serde_json::from_value(v["text"].clone()).ok()?;
         let exported = serde_json::from_value::<Option<[String; 3]>>(v["exported"].clone()).ok()?.map(|[revision, file, sha256]| Exported { revision, file, sha256 });
-        let form = Form { text: all.try_into().ok()?, scale: words("scale")?, third: v["third"].as_bool()?, sheet: words("sheet")?, changes: serde_json::from_value(v["changes"].clone()).ok()?, datums: serde_json::from_value(v["datums"].clone()).ok()?, tolerances: serde_json::from_value(v["tolerances"].clone()).ok()? };
+        // Work that an older version kept has no placed sizes and no section.
+        let newer = |k: &str| -> Option<Vec<[String; 2]>> { if v[k].is_null() { Some(vec![]) } else { serde_json::from_value(v[k].clone()).ok() } };
+        let (sizes, section) = (newer("sizes")?, newer("section")?);
+        let form = Form { text: all.try_into().ok()?, scale: words("scale")?, third: v["third"].as_bool()?, sheet: words("sheet")?, changes: serde_json::from_value(v["changes"].clone()).ok()?, datums: serde_json::from_value(v["datums"].clone()).ok()?, tolerances: serde_json::from_value(v["tolerances"].clone()).ok()?, sizes, section };
         Some((form, exported, words("of")?))
     }
 }
@@ -199,6 +210,27 @@ fn put_on(line: &str, words: &str) -> String {
     line.split(',').map(|p| if p.trim().starts_with("on ") { format!("on {words}") } else { p.trim().to_string() }).collect::<Vec<_>>().join(", ")
 }
 
+/// What stands behind this word in the line of a placed size: "hole z 8 8" behind "from".
+fn behind<'a>(line: &'a str, word: &str) -> Option<&'a str> {
+    line.split(',').find_map(|p| p.trim().strip_prefix(word)?.strip_prefix(' ')).map(str::trim)
+}
+
+/// The words behind which a placed size or a section names a feature.
+const ENDS: [&str; 4] = ["from", "to", "of", "through"];
+
+/// The line of a size, with the feature `was` changed for `now`.
+fn put_ends(line: &str, was: &str, now: &str) -> String {
+    let part = |p: &str| ENDS.iter().find(|w| behind(p, w) == Some(was)).map_or_else(|| p.trim().to_string(), |w| format!("{w} {now}"));
+    line.split(',').map(part).collect::<Vec<_>>().join(", ")
+}
+
+/// The line of a size between two features. `off`: from the view to the line, in mm on the paper.
+fn size_line(from: &str, to: &str, axis: usize, side: &str, off: f64, limit: &str) -> String {
+    let limit = limit.trim();
+    let more = if limit.is_empty() { String::new() } else { format!(", tolerance {limit}") };
+    format!("from {from}, to {to}, along {}, {side} {} mm{more}", ["x", "y", "z"][axis], statics::partdrawing::size(off))
+}
+
 /// The kind of a feature and its axis: "hole z" of "hole z 22 22".
 fn sort_of(words: &str) -> String {
     words.split_whitespace().take(2).collect::<Vec<_>>().join(" ")
@@ -212,7 +244,7 @@ fn called<'a>(all: &'a [Feature], words: &str) -> Option<&'a Feature> {
 /// for a hole, the same width came. It is never taken by itself: a tolerance on the wrong hole is worse than none.
 /// `before` is of the part on which all callouts stood last, and empty when that was not seen here.
 fn lost(form: &Form, before: &[Feature], now: &[Feature], lacks: impl Fn(&str) -> bool) -> Vec<Lost> {
-    let named: Vec<(&str, &str)> = form.datums.iter().map(|d| (d[0].as_str(), d[1].as_str())).chain(form.tolerances.iter().filter_map(|t| Some((t[0].as_str(), stands_on(&t[1])?)))).collect();
+    let named: Vec<(&str, &str)> = form.datums.iter().map(|d| (d[0].as_str(), d[1].as_str())).chain(form.tolerances.iter().filter_map(|t| Some((t[0].as_str(), stands_on(&t[1])?)))).chain(form.sizes.iter().chain(&form.section).flat_map(|s| ENDS.iter().filter_map(move |w| Some((s[0].as_str(), behind(&s[1], w)?))))).collect();
     let wide = |f: &Feature| f.marks.first().map_or(0., |m| m.1);
     let same = |f: &Feature, g: &Feature| (wide(f) - wide(g)).abs() < 0.005;
     // Another hole at the very place: its width is another one, and a hole of the old width came elsewhere, or one of the new width went
@@ -257,6 +289,19 @@ pub struct Tol {
     wrong: Option<String>,
 }
 
+/// The small form of a new size: first one feature, then the one that it goes to, then where its line stands.
+pub struct Sizing {
+    from: String,
+    to: Option<String>,
+    /// The axes along which the two have a distance, each with its length in mm.
+    far: Vec<(usize, f64)>,
+    /// The axis along which the view of it looks.
+    look: usize,
+    /// The tolerance as it was typed. Empty: the general one of the title block.
+    limit: String,
+    wrong: Option<String>,
+}
+
 pub struct Paper {
     /// The file of the part. None: it is the part of the Draw page.
     file: Option<PathBuf>,
@@ -296,6 +341,9 @@ pub struct Paper {
     pub view: Entity<PlanView>,
     pub at: Option<usize>,
     tol: Option<Tol>,
+    sizing: Option<Sizing>,
+    /// The placed size whose line goes to the next place that is clicked.
+    moving: Option<usize>,
     pub boxes: HashMap<String, Entity<Input>>,
 }
 
@@ -414,7 +462,7 @@ fn dashes([a, b, x, y]: [f64; 4]) -> Vec<[f64; 4]> {
 }
 
 /// The sheet as the window shows it: white paper, a layer for each ink, and a ring around what is chosen. Its y runs down.
-fn plan_of(made: &Made, chosen: Option<&Feature>) -> Plan {
+fn plan_of(made: &Made, chosen: &[&Feature]) -> Plan {
     let layer = |name: &str, ink: [u8; 3]| quarter_plan::Layer { name: name.into(), ink, cover: 1., on: true };
     let mut p = Plan::new(vec![layer("Paper", [255, 255, 255]), layer("Frame", [30, 30, 30]), layer("Sizes", [70, 70, 70]), layer("Hidden", [100, 100, 100]), layer("Visible", [0, 0, 0]), layer("Callouts", [0, 60, 170]), layer("Chosen", [0, 110, 255])]);
     let (w, h) = (made.size.0 as f32, made.size.1 as f32);
@@ -430,7 +478,7 @@ fn plan_of(made: &Made, chosen: Option<&Feature>) -> Plan {
     for (x, y, high, text) in &made.sheet.words {
         p.add(quarter_plan::Shape::Text { at: at(*x, *y), text: text.clone(), high: *high as f32, turn: 0., across: quarter_plan::Side::Start, up: quarter_plan::Side::End }, 2, 0, 0);
     }
-    for (x, y, r) in rings(made, chosen) {
+    for (x, y, r) in chosen.iter().flat_map(|f| rings(made, Some(*f))) {
         let mut points = quarter_plan::circle(at(x, y), r as f32);
         let first = points.first().copied();
         points.extend(first);
@@ -507,6 +555,7 @@ impl Statics {
                 if let Some(p) = s.paper.as_mut().filter(|p| p.of_drawn() && !p.is_dirty()) {
                     p.form.datums = [["A", "face z 0"], ["B", "face x 0"], ["C", "face y 0"]].map(|d| d.map(String::from)).to_vec();
                     p.form.tolerances = vec![["T1".into(), "kind position, zone 0.2 mm, at MMC, datum A+B+C, on hole z 22 22".into()]];
+                    p.form.sizes = vec![["S1".into(), size_line("face z 0", "face z 4", 2, "right", 10., "±0.1")]];
                     p.base = p.json("");
                 }
                 s.paper_make(cx);
@@ -538,7 +587,7 @@ impl Statics {
                 let Some(a) = a else {
                     // Callouts alone, such as from the command line, are taken along.
                     let only = match &b { Some(b) => Form::read(&titleblock::read(&form.title_text("1:1", None))?, Some(b)).map_err(|e| format!("{}: {e}", name_of(&calls)))?, None => form.clone() };
-                    return Ok((Form { datums: only.datums, tolerances: only.tolerances, ..form.clone() }, None, true));
+                    return Ok((Form { datums: only.datums, tolerances: only.tolerances, sizes: only.sizes, section: only.section, ..form.clone() }, None, true));
                 };
                 let t = titleblock::read(&a).map_err(|e| format!("{}: {e}", name_of(&title)))?;
                 Ok((Form::read(&t, b.as_deref()).map_err(|e| format!("{}: {e}", name_of(&calls)))?, t.exported, false))
@@ -560,12 +609,19 @@ impl Statics {
             if let (Some((x, y)), Some(p)) = (at, &mut s.paper)
                 && let Some(made) = p.made.clone().filter(|_| p.current)
             {
-                let hit = pressed(&made, &p.features, (f64::from(x), made.size.1 - f64::from(y)));
-                s.paper_pick(hit, cx);
+                let place = (f64::from(x), made.size.1 - f64::from(y));
+                if p.moving.is_some() || p.sizing.as_ref().is_some_and(|z| z.to.is_some()) {
+                    return s.paper_place_line(place, cx);
+                }
+                let hit = pressed(&made, &p.features, place);
+                // A click beside everything does not end a size that was begun.
+                if hit.is_some() || p.sizing.is_none() {
+                    s.paper_pick(hit, cx);
+                }
             }
         })
         .detach();
-        let mut paper = Paper { file, form, exported, undo: vec![], redo: vec![], last: None, base, unwritten, watch, kept, of, beside: part.clone(), save_next: false, material, wants: None, model: None, features: vec![], before: vec![], gone: vec![], made: None, current: false, wrong: None, scale: String::new(), shown: None, view, at: None, tol: None, boxes: HashMap::new() };
+        let mut paper = Paper { file, form, exported, undo: vec![], redo: vec![], last: None, base, unwritten, watch, kept, of, beside: part.clone(), save_next: false, material, wants: None, model: None, features: vec![], before: vec![], gone: vec![], made: None, current: false, wrong: None, scale: String::new(), shown: None, view, at: None, tol: None, sizing: None, moving: None, boxes: HashMap::new() };
         // What was typed here last time and not saved stands on the page again, one step after what the file holds.
         let (place, disk) = match &part { Some(f) => (beside(f, "title"), paper.base.clone()), None => (unfiled("drawing"), String::new()) };
         let (mut back, mut unread) = (None, None);
@@ -804,6 +860,7 @@ impl Statics {
         if have.is_none() {
             // A sheet of another part is not left standing while the new one is made.
             (p.model, p.made, p.at, p.tol) = (None, None, None, None);
+            (p.sizing, p.moving) = (None, None);
             p.features.clear();
         }
         let (form, exported) = (p.form.clone(), p.exported.clone());
@@ -861,7 +918,10 @@ impl Statics {
             p.shown = None;
             return cx.notify();
         };
-        let plan = Arc::new(plan_of(&made, p.at.and_then(|i| p.features.get(i))));
+        // The first feature of a size keeps its ring while the second one is chosen.
+        let first = p.sizing.as_ref().and_then(|z| called(&p.features, &z.from));
+        let chosen: Vec<&Feature> = p.at.and_then(|i| p.features.get(i)).into_iter().chain(first).collect();
+        let plan = Arc::new(plan_of(&made, &chosen));
         p.shown = Some(made.size);
         p.view.update(cx, |v, cx| {
             if old == Some(made.size) {
@@ -885,6 +945,9 @@ impl Statics {
         if let Some(t) = &p.tol {
             want.extend([("zone".to_string(), "0.2 mm", t.zone.clone()), ("angle".to_string(), "45 deg", t.angle.clone())]);
         }
+        if let Some(z) = &p.sizing {
+            want.push(("limit".to_string(), "±0.1 or +0.02/0", z.limit.clone()));
+        }
         for (key, hint, text) in want.into_iter().filter(|w| !p.boxes.contains_key(&w.0)).collect::<Vec<_>>() {
             let theme = self.theme.clone();
             let input = cx.new(|cx| {
@@ -899,7 +962,8 @@ impl Statics {
                     s.paper_typed(&at, v, cx)
                 }
                 InputEvent::Enter { .. } if matches!(at.as_str(), "zone" | "angle") => s.paper_take_tolerance(cx),
-                InputEvent::Escape if matches!(at.as_str(), "zone" | "angle") => s.paper_close_tolerance(cx),
+                InputEvent::Enter { .. } if at == "limit" => s.paper_enter_size(cx),
+                InputEvent::Escape if matches!(at.as_str(), "zone" | "angle" | "limit") => s.paper_close_tolerance(cx),
                 _ => {}
             })
             .detach();
@@ -913,6 +977,10 @@ impl Statics {
         if let Some(t) = p.tol.as_mut().filter(|_| matches!(key, "zone" | "angle")) {
             if key == "zone" { t.zone = v } else { t.angle = v }
             t.wrong = None;
+            return cx.notify();
+        }
+        if let Some(z) = p.sizing.as_mut().filter(|_| key == "limit") {
+            (z.limit, z.wrong) = (v, None);
             return cx.notify();
         }
         let was = p.form.clone();
@@ -942,7 +1010,7 @@ impl Statics {
         }
         p.undo.push(was);
         p.redo.clear();
-        p.last = None;
+        (p.last, p.moving) = (None, None);
         p.boxes.clear();
         self.paper_boxes(cx);
         self.paper_make(cx);
@@ -960,6 +1028,9 @@ impl Statics {
                 for t in f.tolerances.iter_mut().filter(|t| t[0] == l.name && stands_on(&t[1]) == Some(l.was.as_str())) {
                     t[1] = put_on(&t[1], now);
                 }
+                for s in f.sizes.iter_mut().chain(&mut f.section).filter(|s| s[0] == l.name) {
+                    s[1] = put_ends(&s[1], &l.was, now);
+                }
             }
         });
     }
@@ -971,7 +1042,7 @@ impl Statics {
         };
         let now = std::mem::replace(&mut p.form, form);
         if back { p.redo.push(now) } else { p.undo.push(now) }
-        p.last = None;
+        (p.last, p.moving) = (None, None);
         p.boxes.clear();
         self.paper_boxes(cx);
         self.paper_make(cx);
@@ -979,6 +1050,23 @@ impl Statics {
 
     pub fn paper_pick(&mut self, at: Option<usize>, cx: &mut Context<Self>) {
         let Some(p) = &mut self.paper else { return };
+        if let Some(z) = &mut p.sizing {
+            // This is the second feature of the size.
+            let words = at.and_then(|i| p.features.get(i)).and_then(|f| f.words.clone());
+            (z.to, z.wrong) = (None, None);
+            z.far.clear();
+            match (words, &p.model) {
+                (Some(w), Some((_, m))) if w != z.from => match m.spans(&z.from, &w) {
+                    Ok((look, far)) => (z.look, z.far, z.to) = (look, far, Some(w)),
+                    Err(e) => z.wrong = Some(plain(&e)),
+                },
+                (None, _) if at.is_some() => z.wrong = Some("No size can go to this one here. Choose a flat face, a hole or a round outside.".into()),
+                _ => {}
+            }
+            p.at = at.filter(|i| *i < p.features.len());
+            return self.paper_paint(cx);
+        }
+        p.moving = None;
         if p.at != at {
             (p.at, p.tol) = (at.filter(|i| *i < p.features.len()), None);
             p.boxes.retain(|k, _| k != "zone" && k != "angle");
@@ -1027,6 +1115,7 @@ impl Statics {
         let hole = words.starts_with("hole") || words.starts_with("round");
         let kind = if hole { "position" } else { "flatness" };
         p.boxes.retain(|k, _| k != "zone" && k != "angle");
+        (p.sizing, p.moving) = (None, None);
         p.tol = Some(Tol { kind: KINDS.iter().position(|k| *k == kind).unwrap_or(0), zone: String::new(), angle: String::new(), at: "RFS", datums: vec![], wrong: None });
         self.paper_boxes(cx);
         if let Some(b) = self.paper.as_ref().and_then(|p| p.boxes.get("zone")) {
@@ -1036,11 +1125,119 @@ impl Statics {
     }
 
     pub fn paper_close_tolerance(&mut self, cx: &mut Context<Self>) {
-        if let Some(p) = &mut self.paper {
-            p.tol = None;
-            p.boxes.retain(|k, _| k != "zone" && k != "angle");
+        let Some(p) = &mut self.paper else { return cx.notify() };
+        let sized = p.sizing.is_some();
+        (p.tol, p.sizing, p.moving) = (None, None, None);
+        p.boxes.retain(|k, _| k != "zone" && k != "angle" && k != "limit");
+        if sized {
+            // The ring of its first feature goes.
+            return self.paper_paint(cx);
         }
         cx.notify();
+    }
+
+    /// Begins a size at what is chosen. The next one that is chosen is where it goes to.
+    fn paper_open_size(&mut self, cx: &mut Context<Self>) {
+        let Some(p) = &mut self.paper else { return };
+        let Some(from) = p.at.and_then(|i| p.features.get(i)).and_then(|f| f.words.clone()) else { return };
+        p.boxes.retain(|k, _| k != "zone" && k != "angle" && k != "limit");
+        (p.tol, p.moving) = (None, None);
+        p.sizing = Some(Sizing { from, to: None, far: vec![], look: 1, limit: String::new(), wrong: None });
+        self.paper_boxes(cx);
+    }
+
+    /// The right view cut open through the hole that is chosen.
+    fn paper_section(&mut self, cx: &mut Context<Self>) {
+        let Some(p) = &self.paper else { return };
+        let Some(words) = p.at.and_then(|i| p.features.get(i)).and_then(|f| f.words.clone()) else { return };
+        let mut to = p.form.clone();
+        // A letter that no datum has.
+        let letter = ('A'..='Z').filter(|l| !"IOQ".contains(*l)).map(String::from).find(|l| !to.datums.iter().any(|d| d[0] == *l)).unwrap_or_else(|| "AA".into());
+        to.section = vec![[letter, format!("through {words}")]];
+        if let Some(why) = p.model.as_ref().and_then(|m| m.1.refuses(&to.calls(), None)) {
+            return self.say(format!("No section. {}", plain(&why)), false, cx);
+        }
+        self.paper_change(cx, |f| *f = to);
+    }
+
+    /// Enter in the box of the tolerance: the size between the two, or the width of the one that is chosen.
+    fn paper_enter_size(&mut self, cx: &mut Context<Self>) {
+        let Some(z) = self.paper.as_ref().and_then(|p| p.sizing.as_ref()) else { return };
+        match (z.to.is_some(), z.far.first().map(|f| f.0)) {
+            (true, Some(axis)) => self.paper_size_along(axis, cx),
+            _ => self.paper_size_width(cx),
+        }
+    }
+
+    /// The size along this axis, with its line at a free place beside the view.
+    fn paper_size_along(&mut self, axis: usize, cx: &mut Context<Self>) {
+        let Some(p) = &self.paper else { return };
+        let (Some(made), Some((_, model)), Some(z)) = (&p.made, &p.model, &p.sizing) else { return };
+        let Some(to) = &z.to else { return };
+        let side = made.line_free(z.look, axis, 0).0;
+        let there = p.form.sizes.iter().filter(|s| behind(&s[1], side).is_some() && behind(&s[1], "from").zip(behind(&s[1], "to")).is_some_and(|(a, b)| model.spans(a, b).is_ok_and(|v| v.0 == z.look))).count();
+        let line = size_line(&z.from, to, axis, side, made.line_free(z.look, axis, there).1, &z.limit);
+        self.paper_take_size(line, cx);
+    }
+
+    /// A tolerance on the width of the hole or the round that the size was begun at.
+    fn paper_size_width(&mut self, cx: &mut Context<Self>) {
+        let Some(z) = self.paper.as_mut().and_then(|p| p.sizing.as_mut()) else { return };
+        if z.limit.trim().is_empty() {
+            z.wrong = Some("Enter the tolerance, such as ±0.1 or +0.02/0, or choose the second hole or face.".into());
+            return cx.notify();
+        }
+        let line = format!("of {}, tolerance {}", z.from, z.limit.trim());
+        self.paper_take_size(line, cx);
+    }
+
+    /// The line of the size that is being put on, or moved, goes through this place of the sheet.
+    fn paper_place_line(&mut self, at: (f64, f64), cx: &mut Context<Self>) {
+        let Some(p) = &self.paper else { return };
+        let (Some(made), Some((_, model))) = (&p.made, &p.model) else { return };
+        if at.0 < 0. || at.1 < 0. || at.0 > made.size.0 || at.1 > made.size.1 {
+            return;
+        }
+        let ends = match (p.moving, &p.sizing) {
+            (Some(i), _) => p.form.sizes.get(i).and_then(|s| Some((behind(&s[1], "from")?, behind(&s[1], "to")?, behind(&s[1], "tolerance").unwrap_or_default()))),
+            (None, Some(z)) => z.to.as_deref().map(|to| (z.from.as_str(), to, z.limit.as_str())),
+            _ => None,
+        };
+        let Some((from, to, limit)) = ends else { return };
+        let Ok((look, far)) = model.spans(from, to) else { return };
+        let axes: Vec<usize> = far.iter().map(|f| f.0).collect();
+        let Some((axis, side, off)) = made.line_at(look, &axes, at) else { return };
+        let line = size_line(from, to, axis, side, off, limit);
+        self.paper_take_size(line, cx);
+    }
+
+    /// Puts a size on the drawing, or changes the one that is being moved. One that the engine does not take is not put on, and it says why.
+    fn paper_take_size(&mut self, line: String, cx: &mut Context<Self>) {
+        let Some(p) = &mut self.paper else { return };
+        let Some((_, model)) = &p.model else { return };
+        let mut to = p.form.clone();
+        match p.moving {
+            Some(i) => match to.sizes.get_mut(i) {
+                Some(s) => s[1] = line,
+                None => return,
+            },
+            None => {
+                let name = (1..).map(|n| format!("S{n}")).find(|n| !to.sizes.iter().chain(&to.tolerances).any(|x| x[0] == *n)).unwrap_or_default();
+                to.sizes.push([name, line]);
+            }
+        }
+        // A comma ends a word of the line, so it is looked at here.
+        let comma = p.moving.is_none() && p.sizing.as_ref().is_some_and(|z| z.limit.contains(','));
+        let why = if comma { Some("Write the tolerance with a point, such as ±0.1.".to_string()) } else { model.refuses(&to.calls(), None).map(|w| plain(&w)) };
+        if let Some(why) = why {
+            if p.moving.is_none() && let Some(z) = &mut p.sizing {
+                z.wrong = Some(why);
+                return cx.notify();
+            }
+            return self.say(format!("Not changed. {why}"), false, cx);
+        }
+        (p.sizing, p.moving) = (None, None);
+        self.paper_change(cx, |f| *f = to);
     }
 
     /// Puts it on the drawing. One that does not belong to its feature is not taken, and the engine says why.
@@ -1230,6 +1427,55 @@ impl Statics {
         .detach();
     }
 
+    /// How far the part bends under a load, on a page of Calculations that begins with this part.
+    pub fn paper_stress(&mut self, cx: &mut Context<Self>) {
+        match self.paper.as_ref().and_then(|p| p.file.clone()) {
+            Some(f) if crate::mass::is_step(&name_of(&f)) => self.stress_open(&f, cx),
+            _ => self.say("This is worked out from a STEP file. Export the part as STEP on the Draw page, open that file, and press Make drawing… and then this button again.", false, cx),
+        }
+    }
+
+    /// The outline of a flat part at 1:1, for a laser or a water jet. It is of the part, so it needs no sheet and no title block.
+    pub fn paper_cut(&mut self, cx: &mut Context<Self>) {
+        if let Some(no) = self.paper_last_look(None, cx) {
+            return self.say(no, false, cx);
+        }
+        let Some((_, model)) = self.paper.as_ref().and_then(|p| p.model.clone()).filter(|m| Some(&m.0) == self.paper_key().as_ref()) else { return self.say("Not saved. The part is still being read. Try again in a moment.", false, cx) };
+        let outline = match model.outline() {
+            Ok(o) => o,
+            Err(e) => return self.say(format!("No cut file: {} Save the sheet as DXF for a drawing of this part.", plain(&e)), false, cx),
+        };
+        let part = self.paper_part();
+        let stem = Path::new(&model.source.0).file_stem().unwrap_or_default().to_string_lossy().replace(['/', '\\', ':'], "-");
+        let dir = quarter_kit::save::dir(part.as_ref().and_then(|f| f.parent()));
+        let name = format!("{stem}-cut-{}mm.dxf", statics::partdrawing::size(outline.thick));
+        let rx = cx.prompt_for_new_path(&dir, Some(&name));
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(f))) = rx.await {
+                let f = quarter_kit::save::with_extension(f, "dxf");
+                quarter_kit::save::used(&f);
+                this.update(cx, |s, cx| {
+                    // The part may have been changed while the dialog was open.
+                    if let Some(no) = s.paper_last_look(None, cx) {
+                        return s.say(no, false, cx);
+                    }
+                    if s.paper.as_ref().and_then(|p| p.model.as_ref()).is_none_or(|m| !Arc::ptr_eq(&m.1, &model)) {
+                        return s.say("Not saved: the part has changed since you asked for it. Save it again.", false, cx);
+                    }
+                    match statics::shop::replace(&f, outline.dxf().as_bytes()) {
+                        Ok(()) => {
+                            let said = format!("Saved {}: {}.", f.display(), outline.about());
+                            quarter_kit::report::saved_as(&said, &f);
+                            s.say(said, true, cx);
+                        }
+                        Err(e) => s.say(format!("Not saved: {e}."), false, cx),
+                    }
+                }).ok();
+            }
+        })
+        .detach();
+    }
+
     pub fn paper_write(&mut self, file: &Path, ending: &str, made: &Made, source: (String, String), revision: String, cx: &mut Context<Self>) {
         if let Err(e) = made.bytes(ending).and_then(|b| statics::shop::replace(file, &b).map_err(|e| e.to_string())) {
             return self.say(format!("Not saved: {}.", e.trim_end_matches('.')), false, cx);
@@ -1291,6 +1537,8 @@ impl Statics {
             .child(icon_button(t, "paper-undo", "undo-2", format!("Undo   {}", quarter_kit::key_text("ctrl-z")), false, cx.listener(|s, _, _, cx| s.paper_undo(true, cx))))
             .child(icon_button(t, "paper-redo", "redo-2", format!("Redo   {}", quarter_kit::key_text("ctrl-y")), false, cx.listener(|s, _, _, cx| s.paper_undo(false, cx))))
             .child(button(t, "paper-save", "Save", Some("save"), Kind::Quiet, cx.listener(|s, _, _, cx| s.paper_ask_save(cx))))
+            .child(button(t, "paper-stress", "Stress…", Some("weight"), Kind::Quiet, cx.listener(|s, _, _, cx| s.paper_stress(cx))))
+            .child(button(t, "paper-cut", "Cut file 1:1…", Some("slice"), Kind::Quiet, cx.listener(|s, _, _, cx| s.paper_cut(cx))))
             .child(button(t, "paper-svg", "SVG…", None, Kind::Quiet, cx.listener(|s, _, _, cx| s.paper_export("svg", cx))))
             .child(button(t, "paper-dxf", "DXF…", None, Kind::Quiet, cx.listener(|s, _, _, cx| s.paper_export("dxf", cx))))
             .child(button(t, "paper-pdf", "Save PDF…", Some("download"), Kind::Primary, cx.listener(|s, _, _, cx| s.paper_export("pdf", cx))));
@@ -1410,8 +1658,8 @@ impl Statics {
                 .on_click(cx.listener(move |s, _, _, cx| s.paper_pick(Some(i), cx)))
         });
         let says = match chosen {
-            None => Some("Choose one here or on the sheet, then give it a datum or a tolerance.".to_string()),
-            Some(f) if f.words.is_none() => Some("No datum and no tolerance can stand on this one here.".to_string()),
+            None => Some("Choose one here or on the sheet, then give it a size, a datum or a tolerance.".to_string()),
+            Some(f) if f.words.is_none() => Some("No size, datum or tolerance can stand on this one here.".to_string()),
             _ => None,
         };
         let is = chosen.and_then(|f| f.words.as_ref()).and_then(|w| p.form.datums.iter().find(|d| d[1] == *w)).map(|d| d[0].clone());
@@ -1421,12 +1669,49 @@ impl Statics {
             .child(small_title(t, "Faces, holes and rounds"))
             .child(div().id("paper-features").flex().flex_col().flex_none().max_h(px(230.)).overflow_y_scroll().follows_focus().children(list))
             .children(says.map(note))
-            .when(can, |d| d.child(div().flex().gap_2()
+            .when(can && p.sizing.is_none(), |d| d.child(div().flex().flex_wrap().gap_2()
+                .when(chosen.is_some_and(|f| f.look != 0 && f.marks.len() == 1 && f.words.as_ref().is_some_and(|w| w.starts_with("hole") || w.starts_with("round"))), |d| d.child(button(t, "paper-section", "Section through it", Some("slice"), Kind::Quiet, cx.listener(|s, _, _, cx| s.paper_section(cx)))))
+                .child(button(t, "paper-size-open", "Size…", Some("ruler"), Kind::Quiet, cx.listener(|s, _, _, cx| s.paper_open_size(cx))))
                 .child(button(t, "paper-datum", is.as_ref().map_or_else(|| "Datum".to_string(), |l| format!("Remove datum {l}")), None, Kind::Quiet, cx.listener(|s, _, _, cx| s.paper_datum(cx))))
                 .child(button(t, "paper-tolerance", "Tolerance…", None, Kind::Quiet, cx.listener(|s, _, w, cx| s.paper_open_tolerance(w, cx))))))
             .children(p.tol.as_ref().map(|x| self.paper_tolerance(p, x, cx)))
+            .children(p.sizing.as_ref().map(|z| self.paper_sizing(p, z, cx)))
+            .when(p.moving.is_some(), |d| d.child(note("Click on the sheet where the line has to stand. Esc cancels.".to_string())))
             .children(p.form.datums.iter().enumerate().map(|(i, d)| called(SharedString::from(format!("paper-datum-x {i}")), d[0].clone(), format!("datum on {}", d[1]), Box::new(move |s, cx| s.paper_remove_datum(i, cx)))))
             .children(p.form.tolerances.iter().enumerate().map(|(i, x)| called(SharedString::from(format!("paper-tolerance-x {i}")), x[0].clone(), x[1].clone(), Box::new(move |s, cx| s.paper_change(cx, |f| if i < f.tolerances.len() { f.tolerances.remove(i); })))))
+            .children(p.form.section.iter().map(|x| called(SharedString::from("paper-section-x"), format!("{0}-{0}", x[0]), format!("section {}", x[1]), Box::new(|s, cx| s.paper_change(cx, |f| f.section.clear())))))
+            .children(p.form.sizes.iter().enumerate().map(|(i, x)| {
+                let row = called(SharedString::from(format!("paper-size-x {i}")), x[0].clone(), x[1].clone(), Box::new(move |s, cx| s.paper_change(cx, |f| if i < f.sizes.len() { f.sizes.remove(i); })));
+                // The tolerance of a width has no line to move.
+                row.when(behind(&x[1], "to").is_some(), |d| d.child(icon_button(t, ("paper-size-move", i), "ruler", "Move its line", p.moving == Some(i), cx.listener(move |s, _, _, cx| {
+                    s.paper_close_tolerance(cx);
+                    if let Some(p) = &mut s.paper {
+                        p.moving = Some(i);
+                    }
+                    cx.notify();
+                })).size(px(20.))))
+            }))
+    }
+
+    fn paper_sizing(&self, p: &Paper, z: &Sizing, cx: &Context<Self>) -> Div {
+        let t = &self.theme;
+        let round = z.to.is_none() && ["hole", "round"].iter().any(|w| z.from.starts_with(w));
+        let says = match &z.to {
+            None if round => format!("From {}. Choose the second hole or face, on the sheet or in the list. Or enter a tolerance for its diameter.", z.from),
+            None => format!("From {}. Choose the second hole or face, on the sheet or in the list.", z.from),
+            Some(to) => format!("From {} to {to}. Click on the sheet where the line has to stand, or press a button.", z.from),
+        };
+        div().debug_selector(|| "paper-size-form".into()).flex().flex_col().gap_2().p_3().rounded(px(16.)).bg(c(t.surface_sunken))
+            .child(div().text_size(px(quarter_kit::scale::LABEL)).text_color(c(t.ink_2)).child(says))
+            .child(self.paper_field(p, "Tolerance, mm. Empty: the general one", "limit".into()))
+            .children(z.wrong.as_ref().map(|w| div().debug_selector(|| "paper-size-refused".into()).text_size(px(quarter_kit::scale::LABEL)).text_color(c(t.removed_ink)).child(w.clone())))
+            .child(div().flex().flex_wrap().gap_2()
+                .children(z.far.iter().map(|(axis, far)| {
+                    let axis = *axis;
+                    button(t, ("paper-size-along", axis), format!("{} mm along {}", statics::partdrawing::size(*far), ["x", "y", "z"][axis]), None, Kind::Primary, cx.listener(move |s, _, _, cx| s.paper_size_along(axis, cx)))
+                }))
+                .when(round, |d| d.child(button(t, "paper-size-width", "Put on the diameter", None, Kind::Quiet, cx.listener(|s, _, _, cx| s.paper_size_width(cx)))))
+                .child(button(t, "paper-size-cancel", "Cancel", None, Kind::Quiet, cx.listener(|s, _, _, cx| s.paper_close_tolerance(cx)))))
     }
 
     fn paper_tolerance(&self, p: &Paper, x: &Tol, cx: &Context<Self>) -> Div {
@@ -1977,7 +2262,7 @@ mod tests {
         cx.run_until_parked();
         assert!(std::fs::read_to_string(&to).unwrap().contains("70 mm"));
         assert!(std::fs::read_to_string(beside(&to, "title")).unwrap().contains("part number = BR-10"));
-        assert_eq!(s.read_with(cx, |s, _| s.close_question()), None);
+        assert_eq!(s.read_with(cx, |s, cx| s.close_question(cx)), None);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -2037,9 +2322,9 @@ mod tests {
         std::fs::write(&part, PLATE).unwrap();
         s.update(cx, |s, _| s.drafts.dir = Some(dir.join("kept")));
         drawn(&s, PLATE, Some(part.clone()), cx);
-        assert_eq!(s.read_with(cx, |s, _| s.close_question()), None);
+        assert_eq!(s.read_with(cx, |s, cx| s.close_question(cx)), None);
         typed(&s, &TYPED, cx);
-        assert_eq!(s.read_with(cx, |s, _| s.close_question()).as_deref(), Some("this drawing"));
+        assert_eq!(s.read_with(cx, |s, cx| s.close_question(cx)).as_deref(), Some("this drawing"));
         s.update(cx, |s, cx| {
             let work = s.unsaved_work(cx);
             s.drafts.put(work);
@@ -2093,9 +2378,84 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// A size from a face to the hole: two choices and a click over the view. It is moved, taken back, and refused when it is wrong.
+    #[gpui::test]
+    fn a_size_is_put_where_a_person_clicks(cx: &mut gpui::TestAppContext) {
+        let (s, cx) = window(cx);
+        drawn(&s, PLATE, None, cx);
+        choose(&s, "face x 0", cx);
+        s.update(cx, |s, cx| s.paper_open_size(cx));
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("paper-size-form").is_some());
+        choose(&s, "face y 0", cx);
+        s.update(cx, |s, _| assert!(s.paper.as_ref().unwrap().sizing.as_ref().unwrap().wrong.as_ref().is_some_and(|w| w.contains("square to each other"))));
+        choose(&s, "hole z 30 20", cx);
+        let m = sheet(&s, cx);
+        assert!(!has(&m, "30 ±0.2"));
+        s.update(cx, |s, cx| {
+            s.paper_typed("limit", "0,2".into(), cx);
+            s.paper_size_along(0, cx);
+            assert!(s.paper.as_ref().unwrap().sizing.as_ref().unwrap().wrong.as_ref().is_some_and(|w| w.contains("with a point")));
+            s.paper_typed("limit", "0.2".into(), cx);
+            // 12 mm over the top view, which looks along z.
+            let (x, y) = m.on(2, [0., 20., 0.]);
+            s.paper_place_line((x, y + 12.), cx);
+            let p = s.paper.as_ref().unwrap();
+            assert!(p.sizing.is_none() && p.is_dirty());
+            assert_eq!(p.form.sizes.len(), 1);
+            assert!(p.form.sizes[0][1].starts_with("from face x 0, to hole z 30 20, along x, above ") && p.form.sizes[0][1].ends_with(", tolerance 0.2"), "{:?}", p.form.sizes);
+        });
+        cx.run_until_parked();
+        assert!(has(&sheet(&s, cx), "30 ±0.2"));
+        s.update(cx, |s, cx| {
+            s.paper.as_mut().unwrap().moving = Some(0);
+            let (x, y) = m.on(2, [0., -20., 0.]);
+            s.paper_place_line((x, y - 20.), cx);
+            assert!(s.paper.as_ref().unwrap().form.sizes[0][1].contains(", below "));
+            s.paper_undo(true, cx);
+            s.paper_undo(true, cx);
+            assert!(s.paper.as_ref().unwrap().form.sizes.is_empty());
+        });
+        // The tolerance of a diameter needs no second feature.
+        choose(&s, "hole z 30 20", cx);
+        s.update(cx, |s, cx| {
+            s.paper_open_size(cx);
+            s.paper_enter_size(cx);
+            assert!(s.paper.as_ref().unwrap().sizing.as_ref().unwrap().wrong.is_some(), "nothing was entered");
+            s.paper_typed("limit", "+0.15/0".into(), cx);
+            s.paper_enter_size(cx);
+        });
+        cx.run_until_parked();
+        assert!(has(&sheet(&s, cx), "Ø8 +0.15/0 THRU"));
+    }
+
+    #[gpui::test]
+    fn the_right_view_is_cut_open_through_a_hole(cx: &mut gpui::TestAppContext) {
+        let (s, cx) = window(cx);
+        drawn(&s, PLATE, None, cx);
+        choose(&s, "hole z 30 20", cx);
+        s.update(cx, |s, cx| s.paper_section(cx));
+        cx.run_until_parked();
+        assert!(has(&sheet(&s, cx), "SECTION A-A"));
+        s.update(cx, |s, cx| {
+            assert_eq!(s.paper.as_ref().unwrap().form.section, [["A".to_string(), "through hole z 30 20".to_string()]]);
+            s.paper_undo(true, cx);
+        });
+        cx.run_until_parked();
+        assert!(!has(&sheet(&s, cx), "SECTION A-A"));
+    }
+
+    #[test]
+    fn a_size_goes_along_with_its_feature_word_for_word() {
+        let line = size_line("hole z 8 8", "hole z 52 8", 0, "above", 8., " ±0.1 ");
+        assert_eq!(line, "from hole z 8 8, to hole z 52 8, along x, above 8 mm, tolerance ±0.1");
+        assert_eq!((behind(&line, "to"), behind(&line, "tolerance"), behind(&line, "of")), (Some("hole z 52 8"), Some("±0.1"), None));
+        assert_eq!(put_ends(&line, "hole z 52 8", "hole z 62 8"), "from hole z 8 8, to hole z 62 8, along x, above 8 mm, tolerance ±0.1");
+    }
+
     #[test]
     fn a_form_goes_through_its_two_files_unchanged() {
-        let mut f = Form { scale: "1:2".into(), third: false, sheet: "A2".into(), changes: vec![["A".into(), "first issue, made from plate".into(), "2026-12-01".into(), "Ann Poe".into()]], datums: vec![["A".into(), "face z 0".into()]], tolerances: vec![["T1".into(), "kind flatness, zone 0.1 mm, on face z 6".into()]], ..Form::default() };
+        let mut f = Form { scale: "1:2".into(), third: false, sheet: "A2".into(), changes: vec![["A".into(), "first issue, made from plate".into(), "2026-12-01".into(), "Ann Poe".into()]], datums: vec![["A".into(), "face z 0".into()]], tolerances: vec![["T1".into(), "kind flatness, zone 0.1 mm, on face z 6".into()]], sizes: vec![["S1".into(), size_line("face z 0", "face z 6", 2, "right", 8., "±0.1")]], section: vec![["B".into(), "through hole z 8 8".into()]], ..Form::default() };
         TYPED.iter().for_each(|(i, t)| f.text[*i] = t.to_string());
         f.text[MATERIAL] = "6061-T6".into();
         let again = Form::read(&titleblock::read(&f.title_text("1:2", None)).unwrap(), f.calls_text().as_deref()).unwrap();

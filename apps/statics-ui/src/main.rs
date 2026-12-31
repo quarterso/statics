@@ -15,9 +15,11 @@ mod mass;
 mod sketch;
 mod state;
 mod stock;
+mod stress;
 mod sums;
 mod view;
 mod vn;
+mod written;
 
 use std::path::PathBuf;
 

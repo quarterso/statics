@@ -222,6 +222,30 @@ A joint loses some preload after tightening, because the metal settles. The chec
 
 On the command line, `statics look bracket.step` lists the dimensions of a part, and `statics check bracket.step.check --to report.html --to report.xlsx` does the rest. Exit code: 0 all passed, 3 a limit failed, 5 something was not checked or relies on a statement.
 
+## More calculations, and a worksheet of your own
+Below the list on the **Calculations** page are 68 more, by group: drives, joints, strength, fatigue and cracks, composites, turning parts, seals and heat, making it, aircraft and vehicles. Each one opens with a made-up example that is worked out already (UNTESTED).
+
+1. Change the lines at the left. A line is a name, `=`, and a value with its unit. A line with `#` in front is a note.
+2. **Calculate** (`Ctrl+Enter`) shows the results at the right, each check with PASS, FAIL or Not checked. After a change the old results are pale until you calculate again, and they cannot be saved.
+3. **Save** keeps the page as text, so Git shows which number changed. `statics` reads the same file: see [every command](commands-statics.md). **Open…** knows a page by its first line. **Save report…** writes a page to print, with the inputs and the results.
+
+**Worksheet: your own formulas** is the first of them. Write your inputs with units, your formulas with the unit of the answer in brackets, and your limits:
+
+```text
+Statics formulas 1
+input: force = 300 N
+input: arm = 40 mm
+input: width = 12 mm
+input: thick = 5 mm
+formula: stress [MPa] = 6 * force * arm / (width * thick * thick)
+limit: stress <= 250 MPa
+end of the formulas
+```
+
+**Deflection of a part, from its STEP file** makes the mesh itself (UNTESTED). Open the STEP file, press **Make drawing…** and then **Deflection…**: the page begins with your part and lists its faces and holes by the words to write. Enter the material, what holds it and what loads it. The part is filled with blocks, and a second mesh of half the size shows whether the number has come to rest. Rounds and holes become steps, so then the stress is Not checked, and a deflection passes only with a quarter to spare. A part with slopes or free shapes is Not checked.
+
+Units are carried through, and a formula whose units do not fit is Not checked. **Sheet metal, flat pattern** also saves its DXF, and **Welded frame, cut list** has the length and the angles of every cut.
+
 ## Draw a part
 **Draw a new part** begins empty. **Sketch** to draw with the pointer, **Extrude** for a plate or a block, **Revolve** for a round part. Or begin with one of the samples and change it.
 
@@ -237,6 +261,8 @@ So look at the part after a change. When it falls into separate pieces, Statics 
 | **Extrude** | A profile extruded into a solid | Select a flat face first, or it begins on the ground |
 | **Cut** | A profile cut into the part, or through all | Select the face first |
 | **Revolve** | A profile revolved around an axis: shafts, wheels, knobs | |
+| **Sweep** | A profile carried along a path, such as a pipe with bends or a handle (UNTESTED) | The path begins at 0, 0 of the plane and leaves it at a right angle. Add its points, and one bend radius for all corners |
+| **Loft** | From one outline to a second one over it, such as a square to a circle (UNTESTED) | Choose the two shapes and the distance between them. The sides run straight from one to the other |
 | **Holes** | Holes for screws M1.6 to M16: close, normal, or to cut a thread; with room for a cap head or a flat one | Click the face where each hole belongs |
 | **Fillet**, **Chamfer** | Rounded and beveled edges | Click the edges. They light up under the pointer |
 | **Shell** | Hollows out the part and leaves a wall | Click the faces that stay open |
@@ -244,6 +270,8 @@ So look at the part after a change. When it falls into separate pieces, Statics 
 | **Mirror** | The whole part again on the other side of a plane through 0 | |
 
 **Values** are names for sizes, at the bottom left. Call one `wide`, and write `wide` in any box, or a sum: `wide / 2 - 5 mm`. A box also takes other units, such as `1/4 in`. One that cannot be worked out says why.
+
+**Configurations**, below the values, are one part in several sizes (UNTESTED). The first button there saves a table with the sizes as they are now. Add a row for each configuration in a spreadsheet or a text editor, above the last line `end of the sizes`, and open it with the second button. A press on a configuration puts its sizes into the values, and Undo takes them back. Each row has to name values that the part has.
 
 A step that does not work has a sign and says why. The part stays as it was before it, and the steps after it go on.
 
@@ -295,8 +323,12 @@ The coordinates are the last drawn positions. The constraints decide the shape. 
 2. **Title block.** Enter the part number, title, revision, material, general tolerance, and who drew, checked and approved it, each with a date such as `2026-12-20`. The material comes from the part. What is empty is said below the form in red, and the sheet says NOT ENTERED there. Without the three names it says DRAFT. A typed name is no signature.
 3. **Sheet, angle, scale.** A4 to A0, third or first angle. The largest standard scale that has room is taken, or the one that you choose.
 4. **Datums and tolerances.** Click a hole or a round on the sheet, or go through the list **Faces, holes and rounds** with Up and Down. The chosen one has a ring on the sheet. **Datum** gives it the next free letter. **Tolerance…** asks for the kind, the zone, the material condition and the datums, and Enter puts it on the sheet. One that does not belong to its feature is not drawn, and the reason is said.
-5. **Checks**, at the bottom, say what is missing: a line of the title block, a name, a line for this revision under **Changes** (the first issue has one too), a face that has no size on the sheet. A face that leans in two directions, a ball or a blend is drawn without a size, and that is Not checked.
-6. **Save PDF…** (`Ctrl+E`), **DXF…** or **SVG…**, and **Open** in the message shows the file.
+5. **Sizes of your own.** Choose a hole or a face, press **Size…**, then choose the second one, and click on the sheet where the line has to stand. Two holes have a size across when you click over or under the view, and one upward beside it. A tolerance such as `±0.1` or `+0.02/0` goes into the box first. For the tolerance of a diameter, choose the hole, press **Size…**, enter it and press **Put on the diameter**. The size takes the place of an automatic one, so nothing has its size twice. A size that the others give already stands in parentheses, for reference. The ruler beside it in the list moves its line, and Undo takes it back.
+6. **Section.** Choose a hole along y or z and press **Section through it**. The right view is then the part cut open through the middle of that hole, with the cut material hatched, and the front view shows where it is cut (UNTESTED).
+7. **Checks**, at the bottom, say what is missing: a line of the title block, a name, a line for this revision under **Changes** (the first issue has one too), a face that has no size on the sheet. A face that leans in two directions, a ball or a blend is drawn without a size, and that is Not checked.
+8. **Save PDF…** (`Ctrl+E`), **DXF…** or **SVG…**, and **Open** in the message shows the file.
+
+**A flat part for a laser or a water jet.** **Cut file 1:1…** saves only its outline and its holes, at full size in mm, as lines, arcs and whole circles on one layer (UNTESTED). It works for a part with the same outline all the way through. A countersink, a chamfer or a pocket is named, and no file is made. The width of the cut is not taken off, and the thickness is in the name of the file only.
 
 When you change the part, the sheet is drawn again as soon as you are back on the Drawing page. That page also looks at the part, the title block and the callouts every two seconds, also while you work in another window, and once more after the save dialog. The sheet of the part before is never saved: the page says what changed, and you save again when you have seen it. When the part is another one than the one that this revision was exported from, the page says so and asks for a new revision.
 
@@ -304,7 +336,27 @@ When you change the part, the sheet is drawn again as soon as you are back on th
 
 **Save** (`Ctrl+S`) keeps the title block and the callouts beside the part, as `bracket.part.title` and `bracket.part.callouts`. They are plain text, and `statics part-drawing` reads them: with the part exported as STEP it makes the same drawing. The part has its own **Save**, on the Draw page. A part without a file is saved first.
 
-**What it does not do.** Three views, no sections and no details. Sizes are places from one corner, to a hundredth of a mm. Single sizes get no tolerance of their own, and there is no surface finish. A part of several bodies, one with a step that failed, or one with more than 20 000 triangles gets no drawing, and the page says why. The rules for tolerances are those of ASME Y14.5 as they are taught. The standard itself was not opened. Have a person check the drawing before a part is made from it.
+**What it does not do.** Three views, one full section and no details. The section is square to x, and a second one or a stepped one is not there. Automatic sizes are places from one corner, to a hundredth of a mm. A placed size is along x, y or z, not aligned with a slope, and a nominal size with a tolerance less than 0.1 mm wide is Not checked. There is no surface finish. A part of several bodies, one with a step that failed, or one with more than 20 000 triangles gets no drawing, and the page says why. The rules for tolerances are those of ASME Y14.5 as they are taught. The standard itself was not opened. Have a person check the drawing before a part is made from it.
+
+## See the stress in a part
+
+**Stress** at the left (`Ctrl+8`), or **Stress…** above a STEP part on Inspect. To see one first, press **Try the L bracket** there.
+
+1. Open a STEP file. It has to hold one solid part.
+2. Choose **Hold** and click every face and hole that does not move. Each can be held along x, y and z, or along some of them.
+3. Choose **Force** or **Pressure** and click where the load goes. A force in a hole pushes on half of its wall, as a pin does.
+4. Choose the material, or **Other** and enter its modulus, Poisson's ratio and yield strength. Enter a safety factor, and the most deflection if there is one.
+5. Press **Solve**. Three meshes are made and worked out, each with elements two thirds as large as the one before.
+6. **Stress** and **Deflection** color the part. The highest place has its number on it, and a click on another place reads the value there. The part is drawn bent many times as far as it is, so that it is seen.
+7. **Save report…** writes a page with both pictures, the results, how they were worked out, and the inputs. **Save setup…** writes the inputs as a small text file, which opens on the page Calculations and works with `statics part-stress`.
+
+What it says, and when it says nothing:
+
+- **Pass** needs a stress that hardly moved from the second mesh to the third, and room up to the limit for what may still be off.
+- Beside a face that is held rigid, and in an inner corner without a round, a stress has no end: every finer mesh says more. That area is grey and is not the result. What the mesh shows there is told. When it is over the limit, the part is **Not checked**, and never a pass.
+- Rounds and chamfers that are much smaller than the elements are run over by the mesh. The result says so, and no stress is judged beside them.
+- When no sound mesh can be made, there is no result, and the reason is told.
+- Not in the numbers: what a screw head and its preload do, contact between parts, yielding, large movement, buckling, and fatigue.
 
 ## Inspect a part
 **Open a part** reads STEP (`.step`, `.stp`), STL, 3MF and OBJ, including assemblies.
@@ -313,6 +365,8 @@ When you change the part, the sheet is drawn again as soon as you are back on th
 - Click a face to measure it, and a second one for the distance. A round hole shows its diameter and depth.
 - The knife shows a section along x, y or z.
 - The panel on the right lists dimensions, volume, mass for a material or for a density that you enter, center of mass, round holes by diameter, and the parts of an assembly. Hide one, or explode the assembly. For an assembly, **Densities…** opens a list with the density of each part that the file gives none for. When that list is saved again, the mass is added up again. A list that cannot be read then is closed, and opened again when its file can be read.
+
+Beside an assembly, **Save BOM…** writes its parts with levels, quantities and masses as CSV, and **Check for clashes** lists the parts that are in each other (UNTESTED). Parts that only touch do not clash, and the clearance is not measured.
 
 **Compare with older version** shows two versions at once: green was added, red was removed, with the numbers that changed.
 
@@ -514,7 +568,7 @@ Files and commands with the words of earlier versions still work: `pull`, `turn`
 | Ctrl+Shift+O | Compare with older version… |
 | Ctrl+Alt+S | Versions of this project… |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
-| Ctrl+1 to Ctrl+7 | Inspect part, Draw a part, Calculations, Standard parts, Compare BOMs, Check part, Drawing |
+| Ctrl+1 to Ctrl+8 | Inspect part, Draw a part, Calculations, Standard parts, Compare BOMs, Check part, Drawing, Stress |
 | Up, Down | On the Drawing page: the next face, hole or round |
 | 1 to 7 | Corner, front, right, top, back, left, bottom view |
 | F | Zoom to fit |

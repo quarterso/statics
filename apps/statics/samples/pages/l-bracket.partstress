@@ -1,0 +1,12 @@
+statics part stress 1
+# Made up. An L bracket on four screws, with 700 N down at the hole of its arm. To use your own part, write its STEP file here and save this page beside it.
+part = example L bracket
+material = Steel S235
+hold = hole x 38 68
+hold = hole x 12 68
+hold = hole x 38 32
+hold = hole x 12 32
+load = hole z 52 25: force 0 0 -700 N
+safety factor = 1.5
+most deflection = 0.5 mm
+end of the part stress

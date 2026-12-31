@@ -1,0 +1,13 @@
+Statics disc 1
+# Made up, to show the format. Change any line.
+title = test disc
+unit = mm
+density = 7800 kg/m3
+bore = solid
+speed = 10000 rpm
+overspeed = 12000 rpm
+strength = 900 MPa
+utilisation = 0.85
+profile: 0 | 20
+profile: 200 | 20
+end of the disc

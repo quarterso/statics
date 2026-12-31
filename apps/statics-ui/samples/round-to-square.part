@@ -1,0 +1,27 @@
+name = "Round to square"
+material = "Aluminum 6061-T6"
+rules = 2
+
+[values]
+long = "60 mm"
+wall = "2 mm"
+
+[[step]]
+name = "Body"
+do = "loft"
+on = "ground"
+by = "long"
+shape = [
+    { rect = ["60 mm", "60 mm"] },
+    { circle = "40 mm" },
+]
+
+[[step]]
+name = "Inside"
+do = "lofted cut"
+on = "ground"
+by = "long"
+shape = [
+    { rect = ["60 mm - 2 * wall", "60 mm - 2 * wall"] },
+    { circle = "40 mm - 2 * wall" },
+]

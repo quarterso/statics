@@ -1,0 +1,18 @@
+statics frame 1
+# Made up, to show the format. Change any line.
+density = 7850 kg/m3
+stock length = 2 m
+saw cut = 3 mm
+profile = SQ40: width 40 mm, height 40 mm, wall 3 mm
+node = A: 0 0 0
+node = B: 1000 0 0
+node = C: 1000 600 0
+node = D: 0 600 0
+node = E: 500 0 0
+node = F: 500 600 0
+member = bottom: from A miter, to B miter, profile SQ40, up 0 0 1
+member = right: from B miter, to C miter, profile SQ40, up 0 0 1
+member = top: from C miter, to D miter, profile SQ40, up 0 0 1
+member = left: from D miter, to A miter, profile SQ40, up 0 0 1
+member = middle: from E butt, to F butt, profile SQ40, up 0 0 1
+end of the frame

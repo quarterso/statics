@@ -37,6 +37,8 @@ pub struct Drawing {
     pub face: Option<String>,
     boxes: Vec<(String, Entity<Input>)>,
     materials: bool,
+    /// The table of sizes that is open: its name and its configurations.
+    sizes: Option<(String, Vec<(String, quarter_model::doc::family::Sizes)>)>,
     /// Asks before a save writes over the file. `behind` is for what is shown and exported.
     watch: Watch,
     pub behind: Behind,
@@ -50,12 +52,14 @@ pub struct Drawing {
 /// What a box is: its key, its name, its text, and the unit of a bare number.
 type Row = (String, &'static str, String, &'static str);
 
-pub const SAMPLES: [(&str, &str, &str); 5] = [
+pub const SAMPLES: [(&str, &str, &str); 7] = [
     ("Sketched plate", "A plate with a hole, sketched with constraints. Edit a dimension and the shape follows.", include_str!("../samples/sketched-plate.part")),
     ("Sketched bracket", "A base with four bolt holes and a wall with an eye, in two sketches. The wall is sketched on a side face of the base.", include_str!("../samples/sketched-bracket.part")),
     ("Motor mount", "A plate for a small motor: extruded, drilled, with filleted corners. Change one dimension and the rest follows.", include_str!("../samples/motor-mount.part")),
     ("Box for a board", "A shelled enclosure with rounded corners, a cutout for a plug, and screw bosses.", include_str!("../samples/board-box.part")),
     ("Belt wheel", "Revolved around its axis, with six openings and a tapped hole for a set screw.", include_str!("../samples/belt-wheel.part")),
+    ("Bent pipe", "A pipe swept along a path with two bends, on a flange with four screws. Move a path point or change the bend radius.", include_str!("../samples/bent-pipe.part")),
+    ("Round to square", "A duct lofted from a square to a circle, with a wall of 2 mm. Change the height, the wall or either outline.", include_str!("../samples/round-to-square.part")),
 ];
 
 pub const HINT: &str = "Click an edge to fillet or chamfer it, or a face to sketch on it.";
@@ -111,6 +115,21 @@ fn rows(m: &Make) -> Vec<Row> {
             add("lift", "Offset from face", &place.lift, "mm");
             shape_rows(&mut add, shapes);
         }
+        Make::Sweep { place, shapes, path, bend, .. } => {
+            for (i, p) in path.iter().enumerate() {
+                for (k, n) in ["x", "y", "Away from the plane"].into_iter().enumerate() {
+                    add(&format!("path.{i}.{k}"), n, &p[k], "mm");
+                }
+            }
+            add("bend", "Bend radius", bend, "mm");
+            add("lift", "Offset from face", &place.lift, "mm");
+            shape_rows(&mut add, shapes);
+        }
+        Make::Loft { place, shapes, by, .. } => {
+            add("by", "Distance between the shapes", by, "mm");
+            add("lift", "Offset from face", &place.lift, "mm");
+            shape_rows(&mut add, shapes);
+        }
         Make::Hole { at, size, depth, .. } => {
             if !SCREWS.iter().any(|s| s.0.eq_ignore_ascii_case(size)) {
                 add("size", "Diameter", size, "mm");
@@ -145,7 +164,7 @@ fn set(m: &mut Make, key: &str, v: &str) {
     let n = |i: usize| parts.get(i).and_then(|p| p.parse::<usize>().ok()).unwrap_or(0);
     let v = v.to_string();
     if parts[0] == "shape" {
-        let (Make::Pull { shapes, .. } | Make::Turn { shapes, .. }) = m else { return };
+        let (Make::Pull { shapes, .. } | Make::Turn { shapes, .. } | Make::Sweep { shapes, .. } | Make::Loft { shapes, .. }) = m else { return };
         let Some(s) = shapes.get_mut(n(1)) else { return };
         match (parts[2], &mut s.kind) {
             ("x", _) => s.at[0] = v,
@@ -160,8 +179,10 @@ fn set(m: &mut Make, key: &str, v: &str) {
         return;
     }
     match (parts[0], m) {
-        ("by", Make::Pull { by, .. } | Make::Round { by, .. } | Make::Bevel { by, .. }) => *by = v,
-        ("lift", Make::Pull { place, .. } | Make::Turn { place, .. }) => place.lift = v,
+        ("path", Make::Sweep { path, .. }) => if let Some(p) = path.get_mut(n(1)) { p[n(2).min(2)] = v },
+        ("bend", Make::Sweep { bend, .. }) => *bend = v,
+        ("by", Make::Pull { by, .. } | Make::Loft { by, .. } | Make::Round { by, .. } | Make::Bevel { by, .. }) => *by = v,
+        ("lift", Make::Pull { place, .. } | Make::Turn { place, .. } | Make::Sweep { place, .. } | Make::Loft { place, .. }) => place.lift = v,
         ("draft", Make::Pull { draft, .. }) => *draft = v,
         ("angle", Make::Turn { angle, .. } | Make::Repeat { angle, .. }) => *angle = v,
         ("size", Make::Hole { size, .. }) => *size = v,
@@ -184,6 +205,8 @@ fn glyph(m: &Make) -> &'static str {
         Make::Pull { cut: false, .. } => "box",
         Make::Pull { .. } => "slice",
         Make::Turn { .. } => "rotate-3d",
+        Make::Sweep { .. } => "wire",
+        Make::Loft { .. } => "layers",
         Make::Hole { .. } => "circle-dot",
         Make::Round { .. } => "round-edge",
         Make::Bevel { .. } => "bevel-edge",
@@ -236,7 +259,7 @@ impl Statics {
             }
         }
         let behind = Behind::of(path.iter());
-        self.drawing = Some(Drawing { watch, behind, base, path, doc, undo, redo: vec![], dirty: back.is_some(), closing: false, engine: Some(Engine::default()), again: false, built: Built::default(), view, at, edges: vec![], face: None, boxes: vec![], materials: false, sketch: None, sketch_of: None });
+        self.drawing = Some(Drawing { watch, behind, base, path, doc, undo, redo: vec![], dirty: back.is_some(), closing: false, engine: Some(Engine::default()), again: false, built: Built::default(), view, at, edges: vec![], face: None, boxes: vec![], materials: false, sizes: None, sketch: None, sketch_of: None });
         (self.page, self.notice) = (Page::Draw, None);
         // A file that somebody wrote by hand is written anew by a save. That is said now, while nothing is lost.
         if self.drawing.as_ref().and_then(|d| d.path.as_deref()).is_some_and(remarks_in) {
@@ -455,6 +478,84 @@ impl Statics {
         cx.notify();
     }
 
+    /// Opens a table with a row of sizes for each configuration of the part.
+    fn draw_ask_sizes(&mut self, cx: &mut Context<Self>) {
+        let rx = cx.prompt_for_paths(gpui::PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Open table of sizes".into()) });
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(p))) = rx.await
+                && let Some(f) = p.into_iter().next()
+            {
+                this.update(cx, |s, cx| s.draw_sizes(&f, cx)).ok();
+            }
+        })
+        .detach();
+    }
+
+    pub fn draw_sizes(&mut self, f: &Path, cx: &mut Context<Self>) {
+        let read = quarter_kit::disk::read_whole(f, 1 << 20).and_then(|b| String::from_utf8(b).map_err(|_| "it is not saved as UTF-8 text".to_string())).and_then(|t| quarter_model::doc::family::table(&t));
+        let Some(d) = &mut self.drawing else { return };
+        // Each row has to fit this part, also the ones that nobody has chosen yet.
+        let read = read.and_then(|all| {
+            for (n, sizes) in &all {
+                quarter_model::doc::family::with(&d.doc, sizes).map_err(|e| format!("{n}: {e}"))?;
+            }
+            Ok(all)
+        });
+        match read {
+            Ok(all) => {
+                let told = format!("{} configurations. Choose one under Values.", all.len());
+                d.sizes = Some((name_of(f), all));
+                self.say(told, true, cx);
+            }
+            Err(e) => self.say(format!("{} was not opened. {}", name_of(f), e.trim_end_matches('.').to_string() + "."), false, cx),
+        }
+    }
+
+    /// The sizes of a configuration go into the values of the part, as one step back.
+    fn draw_configure(&mut self, i: usize, cx: &mut Context<Self>) {
+        let Some((name, sizes)) = self.drawing.as_ref().and_then(|d| d.sizes.as_ref()).and_then(|s| s.1.get(i)).cloned() else { return };
+        let Some(made) = self.drawing.as_ref().map(|d| quarter_model::doc::family::with(&d.doc, &sizes)) else { return };
+        match made {
+            Ok(doc) => {
+                self.draw_change(cx, |d| d.doc = doc);
+                self.draw_boxes(cx);
+            }
+            Err(e) => self.say(format!("{name} does not fit this part any more. {e}"), false, cx),
+        }
+    }
+
+    /// A table with the sizes as they are now as its first configuration, to be filled in with a spreadsheet or a text editor.
+    fn draw_new_sizes(&mut self, cx: &mut Context<Self>) {
+        let Some(d) = &self.drawing else { return };
+        if d.doc.values.is_empty() {
+            return self.say("A configuration changes named values, and this part has none. Add one under Values and use its name in a dimension.", false, cx);
+        }
+        if let Some(v) = d.doc.values.iter().find(|v| v.0.contains([',', ';', '"']) || v.1.contains([',', ';', '"']) || v.1.trim().is_empty()) {
+            return self.say(format!("Not saved: the value {} is empty, or has a comma, a semicolon or a quote, which a table cannot hold.", v.0), false, cx);
+        }
+        let row = |first: &str, of: fn(&(String, String)) -> &String| std::iter::once(first.to_string()).chain(d.doc.values.iter().map(|v| of(v).trim().to_string())).collect::<Vec<_>>().join(",");
+        let text = format!("{}\n{}\nend of the sizes\n", row("configuration", |v| &v.0), row("as drawn", |v| &v.1));
+        let name = format!("{} sizes.csv", d.doc.name.replace(['/', '\\', ':'], "-"));
+        let rx = cx.prompt_for_new_path(&quarter_kit::save::dir(d.path.as_deref().and_then(Path::parent)), Some(&name));
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(f))) = rx.await {
+                let f = quarter_kit::save::with_extension(f, "csv");
+                quarter_kit::save::used(&f);
+                let wrote = statics::shop::replace(&f, text.as_bytes());
+                this.update(cx, |s, cx| match wrote {
+                    Ok(()) => {
+                        s.draw_sizes(&f, cx);
+                        let told = format!("Saved {}. Add a row for each configuration above its last line, then open it again.", f.display());
+                        quarter_kit::report::saved_as(&told, &f);
+                        s.say(told, true, cx);
+                    }
+                    Err(e) => s.say(format!("Not saved: {}: {e}.", name_of(&f)), false, cx),
+                }).ok();
+            }
+        })
+        .detach();
+    }
+
     pub fn draw_undo(&mut self, back: bool, cx: &mut Context<Self>) {
         let Some(d) = &mut self.drawing else { return };
         let Some(doc) = (if back { d.undo.pop() } else { d.redo.pop() }) else {
@@ -590,8 +691,10 @@ impl Statics {
             "Chamfer" => Make::Bevel { edges: d.edges.clone(), by: "0.5 mm".into() },
             "Shell" => Make::Hollow { open: d.face.clone().into_iter().collect(), wall: "2 mm".into() },
             "Revolve" => Make::Turn { place: Place { on: if place.on == "ground" { "front".into() } else { place.on }, lift: String::new() }, shapes: vec![Shape { kind: Outline::Points { at: [["0", "0"], ["10 mm", "0"], ["10 mm", "5 mm"], ["4 mm", "5 mm"], ["4 mm", "20 mm"], ["0", "20 mm"]].map(|p| p.map(String::from)).to_vec(), corner: String::new() }, ..Shape::default() }], around: "y".into(), angle: String::new(), cut: false },
+            "Sweep" => Make::Sweep { place, shapes: circle("10 mm"), path: [["0", "0", "40 mm"], ["40 mm", "0", "40 mm"]].map(|p| p.map(String::from)).to_vec(), bend: "15 mm".into(), cut: false },
+            "Loft" => Make::Loft { place, shapes: vec![fresh("Rectangle"), fresh("Circle")], by: "20 mm".into(), cut: false },
             "Pattern" => {
-                let last = d.at.and_then(|i| d.doc.steps.get(i)).or(d.doc.steps.iter().rev().find(|s| matches!(s.make, Make::Pull { .. } | Make::Hole { .. } | Make::Turn { .. }))).filter(|s| matches!(s.make, Make::Pull { .. } | Make::Hole { .. } | Make::Turn { .. })).map(|s| s.name.clone());
+                let last = d.at.and_then(|i| d.doc.steps.get(i)).or(d.doc.steps.iter().rev().find(|s| matches!(s.make, Make::Pull { .. } | Make::Hole { .. } | Make::Turn { .. } | Make::Sweep { .. } | Make::Loft { .. }))).filter(|s| matches!(s.make, Make::Pull { .. } | Make::Hole { .. } | Make::Turn { .. } | Make::Sweep { .. } | Make::Loft { .. })).map(|s| s.name.clone());
                 Make::Repeat { steps: last.into_iter().collect(), along: ["10 mm".into(), String::new(), String::new()], around: String::new(), count: "3".into(), angle: String::new() }
             }
             _ => Make::Mirror { across: "x".into() },
@@ -840,7 +943,7 @@ impl Statics {
         }
         let bar = div().flex().flex_none().items_center().gap_1().h(px(44.)).px_3()
             .child(tool("Sketch", "pin", "Sketch on the ground or on the selected flat face, and extrude it")).child(div().w(px(16.)))
-            .child(tool("Extrude", "box", "Extrude a profile into a solid")).child(tool("Cut", "slice", "Cut a profile out of the part")).child(tool("Revolve", "rotate-3d", "Revolve a profile around an axis"))
+            .child(tool("Extrude", "box", "Extrude a profile into a solid")).child(tool("Cut", "slice", "Cut a profile out of the part")).child(tool("Revolve", "rotate-3d", "Revolve a profile around an axis")).child(tool("Sweep", "wire", "Sweep a profile along a path: pipes, handles, rails")).child(tool("Loft", "layers", "Loft from one outline to a second one"))
             .child(div().w(px(16.)))
             .child(tool("Holes", "circle-dot", "Drill holes for screws")).child(tool("Fillet", "round-edge", "Round edges")).child(tool("Chamfer", "bevel-edge", "Chamfer edges")).child(tool("Shell", "square", "Hollow out the part, with a wall"))
             .child(div().w(px(16.)))
@@ -900,7 +1003,18 @@ impl Statics {
                                 s.draw_boxes(cx);
                             })).size(px(20.)))))
                             .children(bad.map(|e| div().px_1().text_size(px(quarter_kit::scale::NOTE)).text_color(c(t.removed_ink)).child(e.clone())))
-                    }))),
+                    })))
+                    .child(div().flex().flex_none().items_center().px_1().pt_1().child(div().flex_1().min_w_0().child(small_title(t, "Configurations")))
+                        .child(icon_button(t, "sizes-new", "file-text", "Save the sizes as a table, to add configurations to", false, cx.listener(|s, _, _, cx| s.draw_new_sizes(cx))).size(px(24.)))
+                        .child(icon_button(t, "sizes-open", "folder-open", "Open a table of sizes", false, cx.listener(|s, _, _, cx| s.draw_ask_sizes(cx))).size(px(24.))))
+                    .children(d.sizes.as_ref().map(|(name, all)| div().flex().flex_col().flex_none().gap_1().px_1()
+                        .child(div().truncate().text_size(px(quarter_kit::scale::NOTE)).text_color(c(t.ink_3)).child(name.clone()))
+                        .child(div().id("configurations").flex().flex_wrap().gap_1().max_h(px(90.)).overflow_y_scroll().children(all.iter().enumerate().map(|(i, (n, sizes))| {
+                            // The one that the part has now.
+                            let on = sizes.iter().all(|(k, v)| d.doc.values.iter().any(|x| x.0 == *k && x.1.trim() == v.trim()));
+                            quarter_kit::reach(t, div().id(("configuration", i))).role(Role::RadioButton).aria_label(SharedString::from(n.clone())).aria_selected(on).flex().items_center().h(px(26.)).px_2().rounded_full().cursor_pointer().text_size(px(quarter_kit::scale::LABEL)).when(on, |x| x.bg(c(quarter_kit::tokens::colour(t, "fill_hover"))).font_weight(FontWeight::MEDIUM)).when(!on, |x| x.hover(|h| h.bg(c(t.surface_hover)))).child(n.clone())
+                                .on_click(cx.listener(move |s, _, _, cx| s.draw_configure(i, cx)))
+                        }))))),
             )
     }
 
@@ -963,7 +1077,7 @@ impl Statics {
         };
         let on = |p: &str| {
             let first = [("ground", "Ground"), ("front", "Front"), ("right", "Right")];
-            div().flex().flex_col().gap_1().child(say("Sketch plane")).child(chips("on", first.iter().map(|(k, n)| (*n, k.to_string(), p == *k || p.is_empty() && *k == "ground")).collect(), |m, v| if let Make::Pull { place, .. } | Make::Turn { place, .. } = m { place.on = v.into() })).when(!first.iter().any(|f| f.0 == p) && !p.is_empty(), |x| x.child(div().px_2().py_1().rounded(px(10.)).bg(c(quarter_kit::tokens::colour(&t, "fill_hover"))).text_color(c(t.ink)).text_size(px(quarter_kit::scale::LABEL)).child(p.to_string())))
+            div().flex().flex_col().gap_1().child(say("Sketch plane")).child(chips("on", first.iter().map(|(k, n)| (*n, k.to_string(), p == *k || p.is_empty() && *k == "ground")).collect(), |m, v| if let Make::Pull { place, .. } | Make::Turn { place, .. } | Make::Sweep { place, .. } | Make::Loft { place, .. } = m { place.on = v.into() })).when(!first.iter().any(|f| f.0 == p) && !p.is_empty(), |x| x.child(div().px_2().py_1().rounded(px(10.)).bg(c(quarter_kit::tokens::colour(&t, "fill_hover"))).text_color(c(t.ink)).text_size(px(quarter_kit::scale::LABEL)).child(p.to_string())))
         };
         let kinds = |title: &'static str, go: fn(&mut Make, &'static str)| {
             div().flex().flex_wrap().items_center().gap_1().child(say(title)).children(["Rectangle", "Circle", "Slot", "Polygon", "Points"].map(|n| {
@@ -978,16 +1092,16 @@ impl Statics {
             div().flex().flex_col().gap_1().children(shapes.iter().enumerate().map(|(k, s)| {
                 let now = match &s.kind { Outline::Rect { .. } => "Rectangle", Outline::Circle(_) => "Circle", Outline::Slot(_) => "Slot", Outline::Polygon(_) => "Polygon", Outline::Points { .. } => "Points", Outline::Sketch(_) => "Sketch" };
                 div().flex().items_center().gap_1().pl_2().pr_1().h(px(28.)).rounded(px(10.)).bg(c(t.surface_sunken)).child(div().flex_1().text_size(px(quarter_kit::scale::LABEL)).font_weight(FontWeight::MEDIUM).child(if shapes.len() > 1 { format!("{}: {now}{}", k + 1, if s.hole { ", hole" } else { "" }) } else { now.to_string() }))
-                    .when(shapes.len() > 1, |x| x.child(quarter_kit::reach(t, div().id(("hole", k))).role(Role::CheckBox).aria_label("Cut out of the other shapes").px_1p5().h(px(20.)).rounded(px(10.)).cursor_pointer().text_size(px(quarter_kit::scale::NOTE)).text_color(c(t.ink)).child(if s.hole { "solid" } else { "hole" }).on_click(cx.listener(move |s, _, _, cx| s.draw_with(cx, |m| if let Make::Pull { shapes, .. } | Make::Turn { shapes, .. } = m { shapes[k].hole = !shapes[k].hole })))).child(icon_button(t, ("shape-x", k), "x", "Remove this shape", false, cx.listener(move |s, _, _, cx| s.draw_with(cx, |m| if let Make::Pull { shapes, .. } | Make::Turn { shapes, .. } = m { _ = shapes.remove(k) }))).size(px(20.))))
+                    .when(shapes.len() > 1, |x| x.child(quarter_kit::reach(t, div().id(("hole", k))).role(Role::CheckBox).aria_label("Cut out of the other shapes").px_1p5().h(px(20.)).rounded(px(10.)).cursor_pointer().text_size(px(quarter_kit::scale::NOTE)).text_color(c(t.ink)).child(if s.hole { "solid" } else { "hole" }).on_click(cx.listener(move |s, _, _, cx| s.draw_with(cx, |m| if let Make::Pull { shapes, .. } | Make::Turn { shapes, .. } | Make::Sweep { shapes, .. } | Make::Loft { shapes, .. } = m { shapes[k].hole = !shapes[k].hole })))).child(icon_button(t, ("shape-x", k), "x", "Remove this shape", false, cx.listener(move |s, _, _, cx| s.draw_with(cx, |m| if let Make::Pull { shapes, .. } | Make::Turn { shapes, .. } | Make::Sweep { shapes, .. } | Make::Loft { shapes, .. } = m { _ = shapes.remove(k) }))).size(px(20.))))
             }))
             .child(kinds("Add", |m, n| {
-                if let Make::Pull { shapes, .. } | Make::Turn { shapes, .. } = m {
+                if let Make::Pull { shapes, .. } | Make::Turn { shapes, .. } | Make::Sweep { shapes, .. } | Make::Loft { shapes, .. } = m {
                     shapes.push(fresh(n));
                 }
             }))
             .when(shapes.len() == 1, |x| {
                 x.child(kinds("Change to", |m, n| {
-                    if let Make::Pull { shapes, .. } | Make::Turn { shapes, .. } = m {
+                    if let Make::Pull { shapes, .. } | Make::Turn { shapes, .. } | Make::Sweep { shapes, .. } | Make::Loft { shapes, .. } = m {
                         // The kind it has already keeps its sizes.
                         let kind = fresh(n).kind;
                         if std::mem::discriminant(&shapes[0].kind) != std::mem::discriminant(&kind) {
@@ -1004,6 +1118,18 @@ impl Statics {
         head = match &s.make {
             Make::Pull { place, shapes: sh, through, both, cut, .. } => head.child(on(&place.on)).child(shapes(sh)).when(s.make.sketch().is_some(), |x| x.child(flag("sketch-cut", "Cut from the part", *cut, |m| if let Make::Pull { cut, through, .. } = m { (*cut, *through) = (!*cut, *through && !*cut) }))).when(*cut, |x| x.child(flag("through", "Through all", *through, |m| if let Make::Pull { through, .. } = m { *through = !*through }))).child(flag("both", "Symmetric, to both sides", *both, |m| if let Make::Pull { both, .. } = m { *both = !*both })),
             Make::Turn { place, shapes: sh, around, cut, .. } => head.child(on(&place.on)).child(shapes(sh)).child(say("Axis")).child(chips("around", vec![("x", "x".into(), around != "y"), ("y", "y".into(), around == "y")], |m, v| if let Make::Turn { around, .. } = m { *around = v.into() })).child(flag("turn-cut", "Cut from the part", *cut, |m| if let Make::Turn { cut, .. } = m { *cut = !*cut })),
+            Make::Sweep { place, shapes: sh, path, cut, .. } => {
+                let points = path.len();
+                head.child(on(&place.on)).child(shapes(sh)).child(say("The path begins at 0, 0 of the plane. Its first point has x 0 and y 0."))
+                    .child(div().flex().flex_wrap().gap_2()
+                        .child(button(t, "path-add", "Add path point", Some("plus"), Kind::Quiet, cx.listener(|s, _, _, cx| s.draw_with(cx, |m| if let Make::Sweep { path, .. } = m { let p = path.last().cloned().unwrap_or_else(|| ["0", "0", "0"].map(String::from)); path.push(p) }))))
+                        .when(points > 1, |x| x.child(button(t, "path-x", "Remove last point", Some("minus"), Kind::Quiet, cx.listener(|s, _, _, cx| s.draw_with(cx, |m| if let Make::Sweep { path, .. } = m { _ = path.pop() }))))))
+                    .child(flag("sweep-cut", "Cut from the part", *cut, |m| if let Make::Sweep { cut, .. } = m { *cut = !*cut }))
+            }
+            Make::Loft { place, cut, .. } => head.child(on(&place.on))
+                .child(kinds("Shape 1, on the plane", |m, n| if let Make::Loft { shapes, .. } = m && let Some(s) = shapes.first_mut() { s.kind = fresh(n).kind }))
+                .child(kinds("Shape 2, over it", |m, n| if let Make::Loft { shapes, .. } = m && let Some(s) = shapes.get_mut(1) { s.kind = fresh(n).kind }))
+                .child(flag("loft-cut", "Cut from the part", *cut, |m| if let Make::Loft { cut, .. } = m { *cut = !*cut })),
             Make::Hole { on, at, size, fit, head: h, .. } => {
                 let screw = SCREWS.iter().any(|x| x.0.eq_ignore_ascii_case(size));
                 let mut sizes: Vec<(&'static str, String, bool)> = SCREWS.iter().map(|x| (x.0, x.0.to_string(), size.eq_ignore_ascii_case(x.0))).collect();
@@ -1016,13 +1142,13 @@ impl Statics {
             Make::Round { edges, .. } | Make::Bevel { edges, .. } => head.child(say("Edges")).child(named(edges, "Click edges of the part. They light up under the pointer.")),
             Make::Hollow { open, .. } => head.child(say("Open faces")).child(named(open, "Click the faces to leave open. With none, the shell is closed.")),
             Make::Repeat { steps, around, .. } => {
-                let can: Vec<(String, bool)> = d.doc.steps[..i].iter().filter(|s| matches!(s.make, Make::Pull { .. } | Make::Turn { .. } | Make::Hole { .. })).map(|s| (s.name.clone(), steps.contains(&s.name))).collect();
+                let can: Vec<(String, bool)> = d.doc.steps[..i].iter().filter(|s| matches!(s.make, Make::Pull { .. } | Make::Turn { .. } | Make::Sweep { .. } | Make::Loft { .. } | Make::Hole { .. })).map(|s| (s.name.clone(), steps.contains(&s.name))).collect();
                 head.child(say("Steps to repeat")).child(div().flex().flex_wrap().gap_1().children(can.into_iter().map(|(n, on)| quarter_kit::reach(t, div().id(SharedString::from(format!("again {n}")))).role(Role::CheckBox).aria_label(SharedString::from(n.clone())).flex().items_center().h(px(26.)).px_2().rounded_full().cursor_pointer().text_size(px(quarter_kit::scale::LABEL)).when(on, |x| x.bg(c(quarter_kit::tokens::colour(&t, "fill_hover"))).text_color(c(t.ink))).child(n.clone()).on_click(cx.listener(move |s, _, _, cx| s.draw_with(cx, |m| if let Make::Repeat { steps, .. } = m { match steps.iter().position(|x| *x == n) { Some(k) => _ = steps.remove(k), None => steps.push(n.clone()) } }))))))
                     .child(say("Linear or circular")).child(chips("rep", [("Linear", ""), ("Around x", "x"), ("Around y", "y"), ("Around z", "z")].map(|(n, v)| (n, v.to_string(), around == v)).to_vec(), |m, v| if let Make::Repeat { around, .. } = m { *around = v.into() }))
             }
             Make::Mirror { across } => head.child(say("Mirror plane")).child(chips("across", [("x = 0", "x"), ("y = 0", "y"), ("z = 0", "z")].map(|(n, v)| (n, v.to_string(), across == v || across.is_empty() && v == "x")).to_vec(), |m, v| if let Make::Mirror { across } = m { *across = v.into() })),
         };
-        let many = match &s.make { Make::Pull { shapes, .. } | Make::Turn { shapes, .. } => shapes.len() > 1, _ => false };
+        let many = match &s.make { Make::Pull { shapes, .. } | Make::Turn { shapes, .. } | Make::Sweep { shapes, .. } | Make::Loft { shapes, .. } => shapes.len() > 1, _ => false };
         // The x and the y of a point or a hole stand on one line.
         let (mut last, mut fields, mut skip) = (String::new(), vec![], false);
         let all = rows(&s.make);
@@ -1032,7 +1158,7 @@ impl Statics {
             }
             let group = k.split('.').take(2).collect::<Vec<_>>().join(".");
             let nth = group.rsplit('.').next().and_then(|i| i.parse::<usize>().ok()).unwrap_or(0);
-            let title = (group != last && many && k.starts_with("shape.")).then(|| format!("Shape {}", nth + 1));
+            let title = (group != last && many && k.starts_with("shape.")).then(|| format!("Shape {}", nth + 1)).or_else(|| (group != last && k.starts_with("path.")).then(|| format!("Path point {}", nth + 1)));
             last = group;
             let point = k.starts_with("at.") || k.contains(".p.");
             let row = if point && let Some(next) = all.get(n + 1) {
@@ -1040,7 +1166,7 @@ impl Statics {
                 let i = if k.starts_with("at.") { nth } else { k.split('.').nth(3).and_then(|i| i.parse::<usize>().ok()).unwrap_or(0) };
                 let hole = k.starts_with("at.");
                 let corners = match &s.make {
-                    Make::Pull { shapes, .. } | Make::Turn { shapes, .. } => shapes.get(nth).and_then(|s| if let Outline::Points { at, .. } = &s.kind { Some(at.len()) } else { None }),
+                    Make::Pull { shapes, .. } | Make::Turn { shapes, .. } | Make::Sweep { shapes, .. } | Make::Loft { shapes, .. } => shapes.get(nth).and_then(|s| if let Outline::Points { at, .. } = &s.kind { Some(at.len()) } else { None }),
                     _ => None,
                 };
                 div().flex().items_center().gap_1p5()
@@ -1053,7 +1179,7 @@ impl Statics {
                         }
                         s.draw_with(cx, |m| match m {
                             Make::Hole { at, .. } => _ = at.remove(i),
-                            Make::Pull { shapes, .. } | Make::Turn { shapes, .. } => if let Some(Outline::Points { at, .. }) = shapes.get_mut(nth).map(|s| &mut s.kind) { at.remove(i); },
+                            Make::Pull { shapes, .. } | Make::Turn { shapes, .. } | Make::Sweep { shapes, .. } | Make::Loft { shapes, .. } => if let Some(Outline::Points { at, .. }) = shapes.get_mut(nth).map(|s| &mut s.kind) { at.remove(i); },
                             _ => {}
                         })
                     })).size(px(20.)))
@@ -1063,7 +1189,7 @@ impl Statics {
             fields.push(div().flex().flex_col().flex_none().gap_1().children(title.map(|x| div().pt_1().child(small_title(t, x)))).child(row));
         }
         let points = match &s.make {
-            Make::Pull { shapes, .. } | Make::Turn { shapes, .. } => shapes.iter().position(|s| matches!(s.kind, Outline::Points { .. })),
+            Make::Pull { shapes, .. } | Make::Turn { shapes, .. } | Make::Sweep { shapes, .. } | Make::Loft { shapes, .. } => shapes.iter().position(|s| matches!(s.kind, Outline::Points { .. })),
             _ => None,
         };
         div().id("draw-step").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().follows_focus().p_3().gap_2()
@@ -1085,7 +1211,7 @@ impl Statics {
             .children(wrong.map(|e| div().flex().items_start().gap_2().p_2().rounded(px(10.)).bg(c(t.changed_bg)).child(div().pt(px(2.)).child(icon("alert", 14., c(t.changed_edge)))).child(div().flex_1().text_size(px(quarter_kit::scale::LABEL)).child(e))))
             .child(head)
             .child(div().pt_1().flex().flex_col().gap_1().children(fields))
-            .when_some(points, |x, k| x.child(button(t, "point-add", "Add point", Some("plus"), Kind::Quiet, cx.listener(move |s, _, _, cx| s.draw_with(cx, |m| if let Make::Pull { shapes, .. } | Make::Turn { shapes, .. } = m && let Some(Outline::Points { at, .. }) = shapes.get_mut(k).map(|s| &mut s.kind) {
+            .when_some(points, |x, k| x.child(button(t, "point-add", "Add point", Some("plus"), Kind::Quiet, cx.listener(move |s, _, _, cx| s.draw_with(cx, |m| if let Make::Pull { shapes, .. } | Make::Turn { shapes, .. } | Make::Sweep { shapes, .. } | Make::Loft { shapes, .. } = m && let Some(Outline::Points { at, .. }) = shapes.get_mut(k).map(|s| &mut s.kind) {
                 let p = at.last().cloned().unwrap_or_default();
                 at.push(p);
             })))))
@@ -1104,7 +1230,7 @@ fn rename(d: &mut Doc, i: usize, new: &str) {
     let face = |s: &mut String| if let Some(r) = s.strip_prefix(&format!("{old}.")) { *s = format!("{new}.{r}") };
     for s in &mut d.steps {
         match &mut s.make {
-            Make::Pull { place, .. } | Make::Turn { place, .. } => face(&mut place.on),
+            Make::Pull { place, .. } | Make::Turn { place, .. } | Make::Sweep { place, .. } | Make::Loft { place, .. } => face(&mut place.on),
             Make::Hole { on, .. } => face(on),
             Make::Round { edges, .. } | Make::Bevel { edges, .. } => edges.iter_mut().for_each(|e| {
                 let mut two: Vec<String> = e.split(" & ").map(String::from).collect();
@@ -1276,5 +1402,34 @@ line l4 d a
         assert_eq!(said(&s, cx), "");
         s.update(cx, |s, cx| s.draw_save("part", cx));
         assert_eq!(said(&s, cx), "Saved wall.part.");
+    }
+
+    /// A table with two widths for the plate. One press changes the part, one step back takes it back, and a row that names no value of the part is refused.
+    #[gpui::test]
+    fn a_configuration_changes_the_values_of_the_part(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| quarter_kit::settings::init("Statics", &[], cx));
+        let (s, cx) = cx.add_window_view(|window, cx| Statics::new(None, window, cx));
+        let dir = std::env::temp_dir().join(format!("statics-sizes-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("sizes.csv");
+        std::fs::write(&f, "configuration,wide\nsmall,50 mm\nlarge,80 mm\nend of the sizes\n").unwrap();
+        let plate = "name = \"Plate\"\n[values]\nwide = \"60 mm\"\n[[step]]\nname = \"Plate\"\ndo = \"extrude\"\nby = \"5 mm\"\nshape = [{ rect = [\"wide\", \"40 mm\"] }]\n";
+        s.update(cx, |s, cx| {
+            s.draw_open(Doc::read(plate).unwrap(), None, cx);
+            s.draw_sizes(&f, cx);
+            s.draw_configure(1, cx);
+        });
+        cx.run_until_parked();
+        s.update(cx, |s, cx| {
+            let d = s.drawing.as_ref().unwrap();
+            assert_eq!(d.doc.values, [("wide".to_string(), "80 mm".to_string())]);
+            assert!(d.built.volume.is_some_and(|v| (v - 16_000.).abs() < 0.1), "{:?}", d.built.volume);
+            s.draw_undo(true, cx);
+            assert_eq!(s.drawing.as_ref().unwrap().doc.values[0].1, "60 mm");
+            std::fs::write(&f, "configuration,long\nsmall,50 mm\nend of the sizes\n").unwrap();
+            s.draw_sizes(&f, cx);
+            assert!(s.notice.as_ref().is_some_and(|n| !n.1 && n.0.contains("no value called long")), "{:?}", s.notice);
+        });
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

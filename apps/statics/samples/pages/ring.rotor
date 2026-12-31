@@ -1,0 +1,12 @@
+Statics rotor 1
+# Made up, to show the format. Change any line.
+title = invented test disc
+density = 7800 kg/m3
+nu = 0.3
+bore = 40 mm
+outer radius = 200 mm
+thickness = 20 mm
+speed = 10000 rpm
+strength = 900 MPa
+factor of safety = 1.5
+end of the rotor

@@ -1,0 +1,15 @@
+Statics crack 1
+# Made up, to show the format. Change any line.
+case = wide plate
+initial size = 1 mm
+stress range = 100 MPa
+R = 0.1
+C = 1e-11
+C units = m/cycle, MPa*sqrt(m)
+paris exponent = 3
+toughness = 60 MPa*sqrt(m)
+limit stress = 200 MPa
+yield strength = 400 MPa
+detectable size = 2 mm
+scatter factor = 3
+end of the crack

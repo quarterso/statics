@@ -1646,9 +1646,9 @@ mod close_tests {
         let (s, cx) = cx.add_window_view(|window, cx| Statics::new(None, window, cx));
         s.update(cx, |s, cx| s.new_check(cx));
         // Nothing typed yet: nothing to lose, and the window goes at once.
-        assert_eq!(s.read_with(cx, |s, _| s.close_question()), None);
+        assert_eq!(s.read_with(cx, |s, cx| s.close_question(cx)), None);
         s.update(cx, |s, _| s.check.as_mut().unwrap().sheet.title = "Bracket, 40 kN".into());
-        assert!(s.read_with(cx, |s, _| s.close_question().is_some()), "the change is something to lose");
+        assert!(s.read_with(cx, |s, cx| s.close_question(cx).is_some()), "the change is something to lose");
         // The question is the kit's own, over the window: Cancel, Don't save, Save.
         cx.update(|w, cx| quarter_kit::titlebar::close(w, cx));
         assert!(cx.update(|w, _| quarter_kit::ask::is_open(w)), "the window asks before it closes");
@@ -2226,7 +2226,7 @@ mod draft_tests {
             let (t, said) = title(&s, cx);
             assert_eq!(t, "Bracket, 40 kN");
             assert!(said.contains("is back") && !said.contains("changed on disk"), "{said}");
-            assert!(s.read_with(cx, |s, _| s.close_question().is_some()), "it is still not saved");
+            assert!(s.read_with(cx, |s, cx| s.close_question(cx).is_some()), "it is still not saved");
             assert_eq!(std::fs::read_to_string(&file).unwrap(), was, "nothing was written to the file");
             cx.update(|w, _| w.remove_window());
         }
@@ -3044,10 +3044,10 @@ mod files_tests {
                 tick(cx);
                 tick(cx);
             }
-            s.read_with(cx, |s, _| {
+            s.read_with(cx, |s, cx| {
                 let k = s.check.as_ref().unwrap();
                 assert_eq!((k.sheet.checks[0].given["f"].as_str(), stale(s), k.typed(), k.dirty()), (load, [false, true], false, true));
-                assert!(s.close_question().is_some(), "the window asks before it closes");
+                assert!(s.close_question(cx).is_some(), "the window asks before it closes");
                 assert!(s.notice.as_ref().is_some_and(|n| !n.1 && n.0.contains("is for the result before that")), "{:?}", s.notice);
             });
         }
@@ -3057,7 +3057,7 @@ mod files_tests {
         s.update(cx, |s, cx| s.check_save(cx));
         let kept = Sheet::read(&std::fs::read(&file).unwrap()).unwrap();
         assert_eq!(kept.stale(&Now::None), [false, true], "the file says it now");
-        assert!(s.read_with(cx, |s, _| s.close_question().is_none()), "and nothing is left to save");
+        assert!(s.read_with(cx, |s, cx| s.close_question(cx).is_none()), "and nothing is left to save");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

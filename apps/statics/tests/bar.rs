@@ -13,9 +13,9 @@ fn icon(goes: u8) -> Tool {
 /// their room back to the bar.
 fn pages() -> Vec<(usize, Vec<Tool>)> {
     vec![
-        (0, vec![Tool { wide: 150., goes: 2 }, button("Compare with older version…", 1), button("Check this part…", 2), button("Make drawing…", 1), icon(1)]),
+        (0, vec![Tool { wide: 150., goes: 2 }, button("Compare with older version…", 1), button("Check this part…", 2), button("Make drawing…", 1), button("Stress…", 1), icon(1)]),
         (1, vec![icon(2), icon(2), button("STEP", 1), button("STL", 1), button("Make drawing…", 1), button("Save", 0)]),
-        (2, vec![]), (3, vec![]), (4, vec![]), (5, vec![]), (6, vec![]),
+        (2, vec![]), (3, vec![]), (4, vec![]), (5, vec![]), (6, vec![]), (7, vec![]),
     ]
 }
 
@@ -71,7 +71,7 @@ fn the_foot_of_a_sketch_fits() {
         assert!(24. + width(what, 13.) + 12. + width("Fully constrained", 13.) <= middle(1040.) || ["size", "edges", "measure"].contains(&id), "{id}");
     }
     assert!(!keys_fit(middle(1040.), "Drag a point, or select geometry.", "L line, C circle, D dimension, Enter to finish", "Fully constrained"));
-    assert_eq!(PAGES.len(), 7);
+    assert_eq!(PAGES.len(), 8);
 }
 
 #[test]

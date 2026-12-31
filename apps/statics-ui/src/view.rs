@@ -14,7 +14,7 @@ const SAVE_FIRST: &str = "Save the part first, then press Check part to make its
 
 /// The pages after the start, on the rail: which, its id, its sign, its name. The names are the bar's. Every sign is
 /// a different shape, and all of them are always there, so the rail does not move when a part opens.
-pub const PAGES: [(Page, &str, &str, &str); 7] = [
+pub const PAGES: [(Page, &str, &str, &str); 8] = [
     (Page::Part, "tab-parts", "rotate-3d", bar::PAGES[0]),
     (Page::Draw, "tab-draw", "box", bar::PAGES[1]),
     (Page::Check, "tab-check", "file-text", bar::PAGES[2]),
@@ -22,12 +22,14 @@ pub const PAGES: [(Page, &str, &str, &str); 7] = [
     (Page::Stock, "tab-stock", "grid-3x3", bar::PAGES[4]),
     (Page::Lists, "tab-lists", "list-todo", bar::PAGES[5]),
     (Page::Paper, "tab-paper", "ruler", bar::PAGES[6]),
+    (Page::Stress, "tab-stress", "weight", bar::PAGES[7]),
 ];
 
 /// Three buttons of the bar, which has to know how wide they are.
 pub const DRAWING: &str = "Make drawing…";
 const OLDER: &str = "Compare with older version…";
 const CHECK: &str = "Check this part…";
+const STRESS: &str = "Stress…";
 
 impl Statics {
     fn bar(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -51,7 +53,7 @@ impl Statics {
             right.extend([bar::button(OLDER, 1), bar::button(CHECK, 2)]);
         }
         if step {
-            right.push(bar::button(DRAWING, 1));
+            right.extend([bar::button(DRAWING, 1), bar::button(STRESS, 1)]);
         }
         if part {
             right.push(Tool { wide: bar::ICON, goes: 1 });
@@ -76,6 +78,7 @@ impl Statics {
                 let step = s.part_step();
                 s.paper_open(step, cx)
             })), cx)))
+            .when(step && stays(1), |d| d.child(control(button(&t, "part-stress", STRESS, Some("weight"), Kind::Quiet, cx.listener(|s, _, _, cx| if let Some(f) = s.part_step() { s.stress_open(&f, cx) })), cx)))
             .when(part && stays(1), |d| d.child(control(icon_button(&t, "open-part", "folder-open", format!("Open part…   {}", key_text(&self.key_of("file.open", cx))), false, cx.listener(|s, _, _, cx| s.ask_open(cx))), cx)))
             // The gear is at the foot of the rail, on every screen: once.
             .child(div().w(px(6.)))
@@ -89,6 +92,7 @@ impl Statics {
             Page::Part => self.part.is_some(),
             Page::Draw => self.drawing.is_some(),
             Page::Check => self.check.as_ref().is_some_and(|k| k.look().is_some()),
+            Page::Stress => self.stress.is_some(),
             _ => false,
         };
         crate::state::Here { page: self.page, sheet: self.check.is_some(), drawing: self.drawing.is_some(), paper: self.paper.is_some(), view, file }
@@ -130,6 +134,9 @@ impl Statics {
         if to == Page::Paper {
             return self.paper_front(cx);
         }
+        if to == Page::Stress {
+            return self.stress_front(cx);
+        }
         // From the Draw page it is the part that is drawn there, and not the one on Inspect.
         if to == Page::Check && self.page == Page::Draw && self.check.is_none()
             && let Some(d) = &self.drawing
@@ -165,6 +172,7 @@ impl Statics {
             Page::Part => self.part.as_ref().and_then(|p| p.path.as_ref()).map(|p| p.display().to_string()),
             Page::Draw => self.drawing.as_ref().map(|d| d.doc.name.clone()),
             Page::Paper => self.paper_part().map(|p| p.display().to_string()),
+            Page::Stress => self.stress.as_ref().map(|s| s.title.clone()),
             _ => None,
         };
         status::status_bar(t, [div().flex_none().child(page).into_any_element()], file.map(|f| div().flex_none().max_w(px(600.)).truncate().child(f).into_any_element()))
@@ -216,6 +224,7 @@ impl Statics {
                 self.tile("s-bracket".into(), "Bracket".into(), "A drilled hole, rounded corners and a ball. Click its faces to measure them.".into(), "ruler").on_click(cx.listener(|s, _, _, cx| s.sample("bracket", cx))),]))
             )
             .when(group == 1, |d| d.child(grid(vec![
+                self.tile("c-l-bracket".into(), "Stress in an L bracket".into(), "A made-up bracket on four screws, from its STEP file: stress and deflection in color on the part, with a safety factor. Change the load and solve again.".into(), "weight").on_click(cx.listener(|s, _, _, cx| s.stress_sample(cx))),
                 self.tile("c-bracket".into(), "Bracket from a STEP file".into(), "A made-up bracket on a wall. Set its load and its material, see FAIL turn to PASS, and save the report.".into(), "box").on_click(cx.listener(|s, _, _, cx| s.sample_bracket(cx))),
                 self.tile("c-sample".into(), "Worked example: crane arm".into(), "A crane arm and its base bolts, made up. It says what to try, step by step.".into(), "file-text").on_click(cx.listener(|s, _, _, cx| s.sample_check(cx))),
                 self.tile("c-stack".into(), "Tolerance stack, one limit failed".into(), "Two bearings in a housing, made up. Change a size and see the gap, the worst case and RSS.".into(), "file-text").on_click(cx.listener(|s, _, _, cx| s.sample_stack(cx))),
@@ -237,10 +246,10 @@ impl Statics {
                 self.tile("c-new".into(), "Start without a part".into(), "For a beam, shaft, column, bolted joint, bearing, tube, round plate, stressed point, fillet welds, heat through a wall, press fit, screw in a tapped hole, spring, gap with heat or tolerance stack. Enter the dimensions yourself.".into(), "file-text").on_click(cx.listener(|s, _, _, cx| s.new_check(cx)))])))
             .when(group == 2, |d| d.child(grid(crate::draw::SAMPLES.iter().map(|(n, about, text)| self.tile(format!("draw {n}").into(), n.to_string(), about.to_string(), "box").on_click(cx.listener(move |s, _, _, cx| { let text: &'static str = *text; s.leave(cx, move |s, cx| if let Ok(d) = quarter_model::Doc::read(text) { s.draw_open(d, None, cx) }) }))).chain([self.tile("draw paper".into(), "Drawing of the motor mount".into(), "Three views with sizes, three datums and a position tolerance. Fill in the title block and save it as PDF.".into(), "ruler").on_click(cx.listener(|s, _, _, cx| s.paper_sample(cx)))]).collect())))
             .when(group == 3, |d| d.child(grid(statics::sums::SUMS.iter().enumerate().map(|(i, x)| self.tile(format!("sum {}", x.id).into(), x.name.into(), x.about.into(), "equal").on_click(cx.listener(move |s, _, _, cx| {
-                (s.page, s.sum, s.vn_on) = (Page::Sums, i, false);
+                (s.page, s.sum, s.vn_on, s.written_on) = (Page::Sums, i, false, None);
                 s.sum_boxes(cx);
                 cx.notify();
-            }))).chain([self.tile("sum vn".into(), "V-n diagram".into(), "A made-up light aircraft: stall lines, limit load factors, gust lines, and two flight points, one of them outside. Or open your own .vn file.".into(), "equal").on_click(cx.listener(|s, _, _, cx| s.sample_vn(cx)))]).collect()))));
+            }))).chain([self.tile("sum vn".into(), "V-n diagram".into(), "A made-up light aircraft: stall lines, limit load factors, gust lines, and two flight points, one of them outside. Or open your own .vn file.".into(), "equal").on_click(cx.listener(|s, _, _, cx| s.sample_vn(cx)))]).chain(statics::worksheets::PAGES.iter().enumerate().map(|(i, p)| self.tile(format!("written {}", p.id).into(), p.name.into(), p.about.into(), "file-text").on_click(cx.listener(move |s, _, _, cx| s.written_show(i, cx))))).collect()))));
         div().flex().flex_1().min_w_0().min_h_0().child(if examples_shown(window) { examples.into_any_element() } else { start.into_any_element() })
     }
 
@@ -363,6 +372,7 @@ impl Render for Statics {
             (Page::Stock, _) => self.stock_page(cx).into_any_element(),
             (Page::Lists, _) => self.lists_page(cx).into_any_element(),
             (Page::Paper, _) => self.paper_page(cx).into_any_element(),
+            (Page::Stress, _) => self.stress_page(cx).into_any_element(),
             _ => self.first_page(window, cx).into_any_element(),
         };
         // One window: the white bar, one rail at the left, the side panel of parts when it is open, the page, and the quiet
@@ -460,7 +470,7 @@ mod tests {
 
     use crate::state::{PARTS, first_dock};
 
-    const SOURCES: [(&str, &str); 10] = [
+    const SOURCES: [(&str, &str); 11] = [
         ("view.rs", include_str!("view.rs")),
         ("check.rs", include_str!("check.rs")),
         ("draw.rs", include_str!("draw.rs")),
@@ -471,6 +481,7 @@ mod tests {
         ("sums.rs", include_str!("sums.rs")),
         ("main.rs", include_str!("main.rs")),
         ("vn.rs", include_str!("vn.rs")),
+        ("stress.rs", include_str!("stress.rs")),
     ];
 
     /// One window from the kit: the pages are on the rail, the build is at the bottom left, the regions are split by room, and

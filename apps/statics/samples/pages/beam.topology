@@ -1,0 +1,13 @@
+statics topology 1
+# Made up, to show the format. Change any line.
+cells = 30 10
+cell size = 1 mm
+thickness = 1 mm
+E = 1 GPa
+nu = 0.3
+fix = 0 0 to 0 10: x
+fix = 30 0 to 30 0: y
+load = 0 10 to 0 10: 0 -1 N
+keep = 50 percent
+most deflection = 0.23 mm
+end of the topology

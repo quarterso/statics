@@ -1,0 +1,22 @@
+Statics laminate 1
+# Made up, to show the format. Change any line.
+title = made-up panel
+E1 = 140 GPa
+E2 = 10 GPa
+G12 = 5 GPa
+nu12 = 0.3
+thickness = 0.125 mm
+Xt = 2000 MPa
+Xc = 1200 MPa
+Yt = 50 MPa
+Yc = 200 MPa
+S = 80 MPa
+F12 star = -0.5
+layup = 0 / 45 / -45 / 90 / 90 / -45 / 45 / 0
+Nx = 100 N/mm
+Ny = 0 N/mm
+Nxy = 0 N/mm
+Mx = 0 N
+My = 0 N
+Mxy = 0 N
+end of the laminate

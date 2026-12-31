@@ -65,6 +65,11 @@ pub enum Make {
     Pull { place: Place, shapes: Vec<Shape>, by: String, through: bool, both: bool, draft: String, cut: bool },
     /// A drawing turned around a line through its origin.
     Turn { place: Place, shapes: Vec<Shape>, around: String, angle: String, cut: bool },
+    /// A drawing carried along a path. The path begins at the 0, 0 of the drawing, square to its plane; each point is x and y on the plane and how far away from it.
+    /// Where it turns it is bent round with this radius.
+    Sweep { place: Place, shapes: Vec<Shape>, path: Vec<[String; 3]>, bend: String, cut: bool },
+    /// From one outline on the plane to a second one over it.
+    Loft { place: Place, shapes: Vec<Shape>, by: String, cut: bool },
     /// Drilled holes, each at two numbers on its face.
     Hole { on: String, at: Vec<[String; 2]>, size: String, fit: String, depth: String, head: String },
     Round { edges: Vec<String>, by: String },
@@ -178,6 +183,10 @@ impl Make {
             Make::Pull { .. } => "Cut",
             Make::Turn { cut: false, .. } => "Revolve",
             Make::Turn { .. } => "Revolved cut",
+            Make::Sweep { cut: false, .. } => "Sweep",
+            Make::Sweep { .. } => "Swept cut",
+            Make::Loft { cut: false, .. } => "Loft",
+            Make::Loft { .. } => "Lofted cut",
             Make::Hole { .. } => "Holes",
             Make::Round { .. } => "Fillet",
             Make::Bevel { .. } => "Chamfer",
@@ -239,6 +248,16 @@ impl Reads<'_> {
         let Some(v) = self.t.get(key) else { return Ok(vec![]) };
         let pair = |v: &T| v.as_array()?.iter().map(text).collect::<Option<Vec<_>>>()?.try_into().ok();
         v.as_array().and_then(|a| a.iter().map(pair).collect::<Option<_>>()).map_or_else(|| self.err(key, "a list of pairs, such as [[\"10 mm\", \"5 mm\"]]"), Ok)
+    }
+    fn triples(&self, key: &str) -> Result<Vec<[String; 3]>, String> {
+        let Some(v) = self.t.get(key) else { return Ok(vec![]) };
+        let three = |v: &T| v.as_array()?.iter().map(text).collect::<Option<Vec<_>>>()?.try_into().ok();
+        v.as_array().and_then(|a| a.iter().map(three).collect::<Option<_>>()).map_or_else(|| self.err(key, "a list of points, such as [[0, 0, \"20 mm\"]]"), Ok)
+    }
+    /// Shapes with sizes. A sketch with rules stands in an extrude or a revolve only.
+    fn plain_shapes(&self) -> Result<Vec<Shape>, String> {
+        let v = self.shapes()?;
+        if v.iter().any(|s| matches!(s.kind, Outline::Sketch(_))) { Err(format!("{}: a sketch cannot be used here. Give it a shape.", self.step)) } else { Ok(v) }
     }
     fn only(&self, known: &[&str]) -> Result<(), String> {
         match self.t.keys().find(|k| !known.contains(&k.as_str())) {
@@ -317,6 +336,14 @@ impl Doc {
                     r.only(&["name", "off", "do", "on", "lift", "shape", "sketch", "around", "angle"])?;
                     Make::Turn { place: place()?, shapes: r.shapes()?, around: r.say("around")?, angle: r.say("angle")?, cut: what != "turn" }
                 }
+                what @ ("sweep" | "swept cut") => {
+                    r.only(&["name", "off", "do", "on", "lift", "shape", "path", "bend"])?;
+                    Make::Sweep { place: place()?, shapes: r.plain_shapes()?, path: r.triples("path")?, bend: r.say("bend")?, cut: what != "sweep" }
+                }
+                what @ ("loft" | "lofted cut") => {
+                    r.only(&["name", "off", "do", "on", "lift", "shape", "by"])?;
+                    Make::Loft { place: place()?, shapes: r.plain_shapes()?, by: r.say("by")?, cut: what != "loft" }
+                }
                 "holes" => {
                     r.only(&["name", "off", "do", "on", "at", "size", "fit", "depth", "head"])?;
                     Make::Hole { on: r.say("on")?, at: r.pairs("at")?, size: r.say("size")?, fit: r.say("fit")?, depth: r.say("depth")?, head: r.say("head")? }
@@ -338,8 +365,8 @@ impl Doc {
                     r.only(&["name", "off", "do", "across"])?;
                     Make::Mirror { across: r.say("across")? }
                 }
-                "" => return Err(format!("{name}: \"do\" is missing. It is extrude, cut, revolve, revolved cut, holes, fillet, chamfer, shell, pattern or mirror.")),
-                other => return Err(format!("{name}: \"{other}\" is not something a step can do. It is extrude, cut, revolve, revolved cut, holes, fillet, chamfer, shell, pattern or mirror.")),
+                "" => return Err(format!("{name}: \"do\" is missing. It is extrude, cut, revolve, revolved cut, sweep, swept cut, loft, lofted cut, holes, fillet, chamfer, shell, pattern or mirror.")),
+                other => return Err(format!("{name}: \"{other}\" is not something a step can do. It is extrude, cut, revolve, revolved cut, sweep, swept cut, loft, lofted cut, holes, fillet, chamfer, shell, pattern or mirror.")),
             };
             d.steps.push(Step { off: r.yes("off")?, name, make });
         }
@@ -396,6 +423,21 @@ impl Doc {
                     put("lift", &place.lift);
                     put("around", around);
                     put("angle", angle);
+                    o += &write_shapes(shapes);
+                }
+                Make::Sweep { place, shapes, path, bend, cut } => {
+                    put("do", if *cut { "swept cut" } else { "sweep" });
+                    put("on", &place.on);
+                    put("lift", &place.lift);
+                    put("bend", bend);
+                    o += &format!("path = [{}]\n", path.iter().map(|p| list(p)).collect::<Vec<_>>().join(", "));
+                    o += &write_shapes(shapes);
+                }
+                Make::Loft { place, shapes, by, cut } => {
+                    put("do", if *cut { "lofted cut" } else { "loft" });
+                    put("on", &place.on);
+                    put("lift", &place.lift);
+                    put("by", by);
                     o += &write_shapes(shapes);
                 }
                 Make::Hole { on, at, size, fit, depth, head } => {
@@ -536,6 +578,19 @@ fn sizes(m: &Make) -> Vec<(String, String)> {
             add("moved off its face".into(), &place.lift);
             add("around".into(), around);
             add("angle".into(), angle);
+            shapes(&mut add, s);
+        }
+        Make::Sweep { place, shapes: s, path, bend, .. } => {
+            add("on".into(), &place.on);
+            add("moved off its face".into(), &place.lift);
+            path.iter().enumerate().for_each(|(i, p)| add(format!("path point {}", i + 1), &p.clone().map(|a| if a.is_empty() { "0".into() } else { a }).join(", ")));
+            add("bend radius".into(), bend);
+            shapes(&mut add, s);
+        }
+        Make::Loft { place, shapes: s, by, .. } => {
+            add("on".into(), &place.on);
+            add("moved off its face".into(), &place.lift);
+            add("height".into(), by);
             shapes(&mut add, s);
         }
         Make::Hole { on, at, size, fit, depth, head } => {

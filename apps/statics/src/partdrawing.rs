@@ -3,18 +3,18 @@
 //! Three views in first or third angle, with hidden lines, and sizes that are measured on the model: the places of all flat faces along each axis, from one corner; each round hole with its width, depth and
 //! place; the angle and the ends of a leaning flat face; round outsides, rounded corners and cones along an axis. The title block is the one of `statics title-block`. A face that leans in two directions, a ball, a
 //! blend or a free shape is drawn and not dimensioned: then the drawing is not complete, and that is said.
-//! With `--callouts FILE.callouts` the datums and geometric tolerances of that file stand on it (see `callouts`), and the sizes that they make basic are in a box.
+//! With `--callouts FILE.callouts` the datums, the geometric tolerances and the placed sizes of that file stand on it (see `callouts`), and the sizes that they make basic are in a box.
 //!
 //! The command and the window both read a [`Model`] and lay it out with [`Model::sheet`], so what they draw cannot differ.
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use quarter_solid::Hole;
 use quarter_units::number;
 
-use crate::callouts::{self, lean, Cell, Entry, Placed};
+use crate::callouts::{self, lean, Cell, Entry, Placed, Side, Span};
 use crate::faces::{self, axis_of, others, Face, Found};
 use crate::facets::{along, dot, sub, unit, Part, V};
 use crate::job::Job;
@@ -82,14 +82,25 @@ const LETTER: f64 = 3.;
 const ROOM: f64 = 30.;
 
 /// The edges of a view as short pieces, each seen or hidden. `flat`: the number of the flat face that each triangle belongs to. Two flat faces meet in an edge however little they lean.
-/// None when `stop` said so.
-fn seen(p: &Part, v: &View, flat: &[Option<usize>], stop: &dyn Fn() -> bool) -> Option<Pieces> {
+/// None when `stop` said so. With `cut` the part ends at this place along x, is looked at along x from there, and what is hidden is left out, as in every section.
+fn seen(p: &Part, v: &View, flat: &[Option<usize>], cut: Option<f64>, stop: &dyn Fn() -> bool) -> Option<Pieces> {
     let mut out: Pieces = vec![];
     let mut at: HashMap<[i64; 4], usize> = HashMap::new();
     for (a, b, from, to) in p.edges() {
         if stop() {
             return None;
         }
+        let (from, to) = match cut {
+            Some(c) => {
+                let (x, y) = (from[0], to[0]);
+                if x >= c && y >= c {
+                    continue;
+                }
+                let on = |x: f64, y: f64| along(from, sub(to, from), (c - x) / (y - x));
+                if x > c { (on(x, y), to) } else if y > c { (from, on(x, y)) } else { (from, to) }
+            }
+            None => (from, to),
+        };
         let (na, nb) = (p.normal[a], p.normal[b]);
         // Seen from its edge a face counts as turned away.
         let (fa, fb) = (dot(na, v.eye) > 1e-4, dot(nb, v.eye) > 1e-4);
@@ -107,7 +118,9 @@ fn seen(p: &Part, v: &View, flat: &[Option<usize>], stop: &dyn Fn() -> bool) -> 
         // Coming from the edge itself, a little out of the material and a little towards the eye.
         let shown: Vec<bool> = (0..n).map(|i| {
             let m = along(from, e, (i as f64 + 0.5) / n as f64);
-            (fa || fb) && p.next(along(along(m, away, p.size * 2e-5), v.eye, p.size * 1e-5), v.eye).is_none()
+            let start = along(along(m, away, p.size * 2e-5), v.eye, p.size * 1e-5);
+            // What stands in front of the cut is gone.
+            (fa || fb) && p.next(start, v.eye).is_none_or(|h| cut.is_some_and(|c| start[0] + h.0 > c))
         }).collect();
         let mut i = 0;
         while i < n {
@@ -130,6 +143,9 @@ fn seen(p: &Part, v: &View, flat: &[Option<usize>], stop: &dyn Fn() -> bool) -> 
             i = k;
         }
     }
+    if cut.is_some() {
+        out.retain(|o| o.1);
+    }
     // A hidden line under a seen one that it is a part of is not drawn.
     let seen: Vec<[f64; 4]> = out.iter().filter(|o| o.1).map(|o| o.0).collect();
     let on = |x: f64, y: f64, l: &[f64; 4]| {
@@ -140,6 +156,61 @@ fn seen(p: &Part, v: &View, flat: &[Option<usize>], stop: &dyn Fn() -> bool) -> 
     };
     out.retain(|o| o.1 || !seen.iter().any(|l| on(o.0[0], o.0[1], l) && on(o.0[2], o.0[3], l)));
     Some(out)
+}
+
+/// The part cut open square to x: its letter, its place, the edges behind the cut, and the border of the cut material, as y and z.
+struct Section {
+    letter: String,
+    at: f64,
+    behind: Pieces,
+    rim: Vec<[f64; 4]>,
+}
+
+/// Where the surface meets the plane at this place along x.
+fn rim(p: &Part, at: f64) -> Vec<[f64; 4]> {
+    let mut out = vec![];
+    for t in &p.tri {
+        let far = [0, 1, 2].map(|k| t[k][0] - at);
+        let mut ends: Vec<V> = vec![];
+        for k in 0..3 {
+            let m = (k + 1) % 3;
+            if (far[k] < 0.) != (far[m] < 0.) {
+                ends.push(along(t[k], sub(t[m], t[k]), far[k] / (far[k] - far[m])));
+            }
+        }
+        if let [a, b] = ends[..] {
+            out.push([a[1], a[2], b[1], b[2]]);
+        }
+    }
+    out
+}
+
+/// Lines at 45 degrees, `apart` from each other, over all that this border bounds.
+fn hatch(rim: &[[f64; 4]], apart: f64) -> Vec<[f64; 4]> {
+    // Turned by 45 degrees: along the lines, and across them.
+    let turn = |x: f64, y: f64| ((x + y) * HALF, (y - x) * HALF);
+    let all: Vec<((f64, f64), (f64, f64))> = rim.iter().map(|l| (turn(l[0], l[1]), turn(l[2], l[3]))).collect();
+    let (lo, hi) = all.iter().fold((f64::MAX, f64::MIN), |m, l| (m.0.min(l.0 .1).min(l.1 .1), m.1.max(l.0 .1).max(l.1 .1)));
+    let mut out = vec![];
+    if !(hi > lo && apart > 0.) {
+        return out;
+    }
+    let count = ((hi - lo) / apart).min(4000.) as usize;
+    for i in 0..=count {
+        let at = lo + (i as f64 + 0.5) * apart;
+        let mut meets: Vec<f64> = all.iter().filter(|(a, b)| (a.1 < at) != (b.1 < at)).map(|(a, b)| a.0 + (b.0 - a.0) * (at - a.1) / (b.1 - a.1)).collect();
+        // Out of a closed border it comes as often as it goes in.
+        if meets.len() % 2 == 1 {
+            continue;
+        }
+        meets.sort_by(f64::total_cmp);
+        for w in meets.chunks(2).filter(|w| w[1] - w[0] > apart * 1e-3) {
+            let back = |t: f64| ((t - at) * HALF, (t + at) * HALF);
+            let (a, b) = (back(w[0]), back(w[1]));
+            out.push([a.0, a.1, b.0, b.1]);
+        }
+    }
+    out
 }
 
 /// Numbers that are the same to a hundredth of a mm are one. A basic one and one with a tolerance stay two.
@@ -332,6 +403,49 @@ fn bow(p: &Part, tri: &[usize], hole: bool, v: &View) -> (f64, f64) {
     (x / far, y / far)
 }
 
+/// A size between two features. `ends`, on the paper: for each its place along the size, and from where to where the feature reaches across it. `line`: where the
+/// line of the size stands. Words that have no room between the arrows go beyond them.
+fn span(s: &mut Sheet, taken: &mut Vec<[f64; 4]>, d: &Span, ends: [[f64; 3]; 2], line: f64, (w, h): (f64, f64)) -> Result<(), String> {
+    let level = matches!(d.side, Side::Above | Side::Below);
+    let out: f64 = if matches!(d.side, Side::Above | Side::Right) { 1. } else { -1. };
+    let at = |t: f64, c: f64| if level { [t, c] } else { [c, t] };
+    let mut lines: Vec<[f64; 4]> = vec![];
+    let mut add = |a: [f64; 2], b: [f64; 2]| lines.push([a[0], a[1], b[0], b[1]]);
+    for e in ends {
+        add(at(e[0], if out > 0. { e[2] + 1. } else { e[1] - 1. }), at(e[0], line + out * 1.5));
+    }
+    let (p, q) = (ends[0][0].min(ends[1][0]), ends[0][0].max(ends[1][0]));
+    let wide = long(&d.text);
+    let need = if level { wide + 2. } else { LETTER + 2. };
+    let inside = q - p >= need + 6.;
+    let (x, y) = if inside {
+        let mid = (p + q) / 2.;
+        add(at(p, line), at(mid - need / 2., line));
+        add(at(mid + need / 2., line), at(q, line));
+        if level { (mid - wide / 2., line - LETTER / 2.) } else { (line - wide / 2., mid - LETTER / 2.) }
+    } else {
+        add(at(p - 6., line), at(q + 6., line));
+        if level { (q + 7., line - LETTER / 2.) } else { (line - wide / 2., q + 7.) }
+    };
+    let way: f64 = if inside { 1. } else { -1. };
+    for (tip, way) in [(p, way), (q, -way)] {
+        let (a, b, c) = (at(tip, line), at(tip + way * 2.5, line + 0.45), at(tip + way * 2.5, line - 0.45));
+        add(a, b);
+        add(b, c);
+        add(c, a);
+    }
+    let room = [x - 0.5, y - 0.5, x + wide + 0.5, y + LETTER + 0.5];
+    // Inside the frame, and over the title block and the list of changes.
+    let fits = |x: f64, y: f64| x > EDGE + 1. && x < w - EDGE - 1. && y > EDGE + BLOCK + 1. && y < h - EDGE - 1.;
+    if !lines.iter().chain([&room]).all(|l| fits(l[0], l[1]) && fits(l[2], l[3])) {
+        return Err(format!("the size {} runs off the sheet or into the title block. Put its line closer to the view, or take a larger sheet.", d.name));
+    }
+    taken.push(room);
+    s.lines.extend(lines.into_iter().map(|l| (l, Ink::Size)));
+    s.words.push((x, y, LETTER, d.text.clone()));
+    Ok(())
+}
+
 /// The room between the edge of the paper and the frame, and how high the title block is.
 const EDGE: f64 = 10.;
 const BLOCK: f64 = 48.;
@@ -365,7 +479,7 @@ fn stand(p: &Part, k: f64, third: bool, (w, h): (f64, f64), placed: &Placed) -> 
 }
 
 /// The lines and the words of the sheet, the sizes on it as words, and how many triangles belong to faces without a size.
-fn draw(m: &Model, t: &Title, placed: &Placed, views: &[(f64, f64); 3], edges: &[Pieces; 3]) -> Result<(Sheet, Vec<String>, usize), String> {
+fn draw(m: &Model, t: &Title, placed: &Placed, views: &[(f64, f64); 3], edges: [&Pieces; 3], section: Option<&Section>) -> Result<(Sheet, Vec<String>, usize), String> {
     let (p, found, holes) = (&m.part, &m.found[..], &m.holes[..]);
     let mut s = Sheet::default();
     let k = t.scale;
@@ -379,8 +493,12 @@ fn draw(m: &Model, t: &Title, placed: &Placed, views: &[(f64, f64); 3], edges: &
     let mut flats: [Vec<(f64, bool)>; 3] = Default::default();
     let mut open = 0usize;
     let basic = |face: usize, axis: usize, x: f64| placed.places.iter().any(|b| b.2 == face && b.0 == axis && (b.1 - x).abs() < 0.01);
+    // The automatic place of a face is left out when a placed size gives it.
+    let given = |face: usize, axis: usize| placed.hidden.contains(&(axis, face));
+    let tol = |face: usize| placed.widths.iter().find(|w| w.0 == face).map_or(String::new(), |w| format!(" {}", w.1));
     for (i, f) in found.iter().enumerate() {
         match &f.face {
+            Face::Flat { axis, .. } if given(i, *axis) => {}
             Face::Flat { axis, place } => { let x = place - lo[*axis]; flats[*axis].push((x, basic(i, *axis, x))) }
             Face::Cone { axis, ends, .. } => flats[*axis].extend(ends.map(|e| (e.0 - lo[*axis], false))),
             Face::Open => open += f.tri.len(),
@@ -391,19 +509,70 @@ fn draw(m: &Model, t: &Title, placed: &Placed, views: &[(f64, f64); 3], edges: &
     for (n, v) in [FRONT, TOP, RIGHT].into_iter().enumerate() {
         let at = views[n];
         let place = |x: f64, y: f64| (at.0 + (x - lo[v.right]) * k, at.1 + (y - lo[v.up]) * k);
-        for (l, shown) in &edges[n] {
+        for (l, shown) in edges[n] {
             let ((a, b), (c, d)) = (place(l[0], l[1]), place(l[2], l[3]));
             s.lines.push(([a, b, c, d], if *shown { Ink::Visible } else { Ink::Hidden }));
         }
         let look = v.look();
         let mine: Vec<(usize, &Hole)> = holes.iter().enumerate().filter(|h| axis_of(h.1.along) == Some(look)).collect();
         let mut taken: Vec<[f64; 4]> = vec![];
+        if let Some(c) = section {
+            let top = at.1 + whole[v.up] * k;
+            if v.name == "right" {
+                for l in c.rim.iter() {
+                    let (a, b) = (place(l[0], l[1]), place(l[2], l[3]));
+                    s.lines.push(([a.0, a.1, b.0, b.1], Ink::Visible));
+                }
+                for l in hatch(&c.rim, 3. / k) {
+                    let (a, b) = (place(l[0], l[1]), place(l[2], l[3]));
+                    s.lines.push(([a.0, a.1, b.0, b.1], Ink::Size));
+                }
+                let (text, y) = (format!("SECTION {0}-{0}", c.letter), top + 2. + over(look));
+                taken.push([at.0, y - 0.5, at.0 + long(&text), y + LETTER + 0.5]);
+                s.words.push((at.0, y, LETTER, text));
+            } else if v.name == "front" {
+                // Where it is cut, and which way it is looked at: along x, away from the eye.
+                let (x, low, high) = (place(c.at, 0.).0, at.1 - 4., top + 4.);
+                let mut y = low;
+                for (n, dash) in [6., 1.5].into_iter().cycle().enumerate() {
+                    if y >= high || n > 2000 {
+                        break;
+                    }
+                    s.lines.push(([x, y, x, (y + dash).min(high)], Ink::Size));
+                    y += dash + 1.5;
+                }
+                for y in [low, high] {
+                    for l in [[x, y, x - 6., y], [x - 6., y, x - 3.5, y + 0.8], [x - 3.5, y + 0.8, x - 3.5, y - 0.8], [x - 3.5, y - 0.8, x - 6., y]] {
+                        s.lines.push((l, Ink::Visible));
+                    }
+                    let room = [x + 1., y - LETTER / 2., x + 1. + long(&c.letter), y + LETTER / 2.];
+                    s.words.push((room[0], room[1], LETTER, c.letter.clone()));
+                    taken.push(room);
+                }
+            }
+        }
+        // The placed sizes first, so that no other words are put on them.
+        for d in placed.spans.iter().filter(|d| d.look == look) {
+            let level = d.axis == v.right;
+            let ends = d.ends.map(|e| if level { [place(e[0], 0.).0, place(0., e[1]).1, place(0., e[2]).1] } else { [place(0., e[0]).1, place(e[1], 0.).0, place(e[2], 0.).0] });
+            let line = match d.side {
+                Side::Above => at.1 + whole[v.up] * k + d.off,
+                Side::Below => at.1 - d.off,
+                Side::Right => at.0 + whole[v.right] * k + d.off,
+                Side::Left => at.0 - d.off,
+            };
+            span(&mut s, &mut taken, d, ends, line, t.size)?;
+        }
         // Each axis is dimensioned once: x and z on the front, y on the top. Holes in the view where they are round.
         let (mut across, mut upward): (Vec<(f64, bool)>, Vec<(f64, bool)>) = (vec![], vec![]);
         let mut middle = |face: usize, at: V| {
             let (x, y) = (at[v.right] - lo[v.right], at[v.up] - lo[v.up]);
-            across.push((x, basic(face, v.right, x)));
-            upward.push((y, basic(face, v.up, y)));
+            if !given(face, v.right) {
+                across.push((x, basic(face, v.right, x)));
+            }
+            if !given(face, v.up) {
+                upward.push((y, basic(face, v.up, y)));
+            }
         };
         // The faces of the holes stand first among all faces, in the same order.
         mine.iter().for_each(|h| middle(h.0, h.1.at));
@@ -462,7 +631,7 @@ fn draw(m: &Model, t: &Title, placed: &Placed, views: &[(f64, f64); 3], edges: &
                 s.lines.push((l, Ink::Size));
             }
             let through = (h.long - whole[look]).abs() < 0.01;
-            let text = format!("Ø{}{}", size(h.across), if through { " THRU".to_string() } else { format!(" DEPTH {}", size(h.long)) });
+            let text = format!("Ø{}{}{}", size(h.across), tol(*n), if through { " THRU".to_string() } else { format!(" DEPTH {}", size(h.long)) });
             told.push(format!("{} view, {text}", v.name));
             // Over a frame it is written there.
             if !found.iter().enumerate().any(|(i, f)| f.face == Face::Hole(*n) && placed.sized.contains(&i)) {
@@ -473,7 +642,7 @@ fn draw(m: &Model, t: &Title, placed: &Placed, views: &[(f64, f64); 3], edges: &
         let mut alike: Vec<(V, f64, String, usize, Vec<(f64, f64)>)> = vec![];
         for (i, f) in found.iter().enumerate() {
             let (at, across, text, loose): (V, f64, String, bool) = match &f.face {
-                Face::Round { axis, at, across, full, tangent, .. } if *axis == look => (*at, *across, if *full { format!("Ø{}", size(*across)) } else { format!("R{}", size(across / 2.)) }, !*full && *tangent),
+                Face::Round { axis, at, across, full, tangent, .. } if *axis == look => (*at, *across, if *full { format!("Ø{}{}", size(*across), tol(i)) } else { format!("R{}", size(across / 2.)) }, !*full && *tangent),
                 Face::Cone { axis, at, ends, .. } if *axis == look => (*at, ends[0].1, format!("CONE Ø{} TO Ø{}", size(ends[0].1), size(ends[1].1)), false),
                 _ => continue,
             };
@@ -582,6 +751,8 @@ pub struct Model {
     found: Vec<Found>,
     holes: Vec<Hole>,
     edges: OnceLock<[Pieces; 3]>,
+    /// The section that was asked for last: working it out takes as long as a view.
+    section: Mutex<Option<Arc<Section>>>,
 }
 
 /// A face, a hole or a round of the part, or some that are alike, for a list to choose from.
@@ -609,6 +780,9 @@ pub struct Made {
     views: [(f64, f64); 3],
     scale: f64,
     lo: V,
+    hi: V,
+    /// How high the callouts over the view along each axis are.
+    over: [f64; 3],
 }
 
 impl Made {
@@ -617,6 +791,32 @@ impl Made {
         let n = [FRONT, TOP, RIGHT].iter().position(|v| v.look() == look).unwrap_or(0);
         let v = [FRONT, TOP, RIGHT][n].axes();
         (self.views[n].0 + (at[v.0] - self.lo[v.0]) * self.scale, self.views[n].1 + (at[v.1] - self.lo[v.1]) * self.scale)
+    }
+
+    /// Where the line of a size stands that goes through this place of the sheet: its axis, one of these; the side of the view along `look`; and how far from it, in mm.
+    /// Over or under the view it is a size across, and beside the view one upward, when there are both.
+    pub fn line_at(&self, look: usize, axes: &[usize], (x, y): (f64, f64)) -> Option<(usize, &'static str, f64)> {
+        let (low, high) = (self.on(look, self.lo), self.on(look, self.hi));
+        let (right, up) = faces::others(look);
+        let beside = (low.0 - x).max(x - high.0).max(0.);
+        let over = (low.1 - y).max(y - high.1).max(0.);
+        let axis = match axes {
+            [one] => *one,
+            _ if over >= beside => right,
+            _ => up,
+        };
+        if !axes.contains(&axis) {
+            return None;
+        }
+        let (at, a, b, words) = if axis == right { (y, low.1, high.1, ["above", "below"]) } else { (x, low.0, high.0, ["right", "left"]) };
+        let (side, off) = if at > (a + b) / 2. { (words[0], at - b) } else { (words[1], a - at) };
+        Some((axis, side, off.max(4.)))
+    }
+
+    /// Where the line of a size stands that nobody gave a place: clear of the callouts and of this many sizes on the same side.
+    pub fn line_free(&self, look: usize, axis: usize, sizes: usize) -> (&'static str, f64) {
+        let off = 8. + 7. * sizes as f64;
+        if axis == faces::others(look).0 { ("above", off + self.over[look]) } else { ("right", off) }
     }
 
     pub fn scale(&self) -> f64 {
@@ -639,7 +839,7 @@ impl Model {
     pub fn read(name: &str, bytes: &[u8]) -> Result<Model, String> {
         let part = Part::read(name, bytes)?;
         let (found, holes) = faces::find(&part);
-        Ok(Model { source: (name.to_string(), quarter_report::sha256(bytes)), part, found, holes, edges: OnceLock::new() })
+        Ok(Model { source: (name.to_string(), quarter_report::sha256(bytes)), part, found, holes, edges: OnceLock::new(), section: Mutex::new(None) })
     }
 
     /// Works out what is seen and what is hidden, once. This is the slow part. False when `stop` said so.
@@ -647,13 +847,10 @@ impl Model {
         if self.edges.get().is_some() {
             return true;
         }
-        let mut flat: Vec<Option<usize>> = vec![None; self.part.tri.len()];
-        for (i, f) in self.found.iter().enumerate().filter(|f| matches!(f.1.face, Face::Flat { .. } | Face::Slant { .. })) {
-            f.tri.iter().for_each(|t| flat[*t] = Some(i));
-        }
+        let flat = self.flat();
         let mut all: [Pieces; 3] = Default::default();
         for (to, v) in all.iter_mut().zip([FRONT, TOP, RIGHT]) {
-            match seen(&self.part, &v, &flat, stop) {
+            match seen(&self.part, &v, &flat, None, stop) {
                 Some(l) => *to = l,
                 None => return false,
             }
@@ -662,9 +859,58 @@ impl Model {
         true
     }
 
+    /// The number of the flat face that each triangle belongs to.
+    fn flat(&self) -> Vec<Option<usize>> {
+        let mut flat: Vec<Option<usize>> = vec![None; self.part.tri.len()];
+        for (i, f) in self.found.iter().enumerate().filter(|f| matches!(f.1.face, Face::Flat { .. } | Face::Slant { .. })) {
+            f.tri.iter().for_each(|t| flat[*t] = Some(i));
+        }
+        flat
+    }
+
+    /// The part cut open at this place along x. Refused when a feature whose size stands on the right view would be gone.
+    fn open_at(&self, letter: &str, at: f64) -> Result<Arc<Section>, String> {
+        let gone = self.found.iter().find_map(|f| {
+            let (what, from) = match &f.face {
+                Face::Hole(h) => self.holes.get(*h).filter(|h| axis_of(h.along) == Some(0)).map(|h| (format!("the hole Ø{}", size(h.across)), h.at[0] - h.long / 2.))?,
+                Face::Round { axis: 0, across, .. } => (format!("the round of R{}", size(across / 2.)), self.from_x(&f.tri)),
+                Face::Cone { axis: 0, .. } => ("a cone".to_string(), self.from_x(&f.tri)),
+                Face::Slant { look: 0, .. } => ("a slanted face".to_string(), self.from_x(&f.tri)),
+                _ => return None,
+            };
+            (from >= at - 0.01).then_some(what)
+        });
+        if let Some(what) = gone {
+            return Err(format!("the section {letter}-{letter} takes away {what}, whose size stands on the right view. Choose a hole with a larger x, or remove the section."));
+        }
+        let mut kept = self.section.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(s) = kept.as_ref().filter(|s| s.at == at && s.letter == letter) {
+            return Ok(s.clone());
+        }
+        let behind = seen(&self.part, &RIGHT, &self.flat(), Some(at), &|| false).ok_or("the section was not worked out.")?;
+        let s = Arc::new(Section { letter: letter.to_string(), at, behind, rim: rim(&self.part, at) });
+        *kept = Some(s.clone());
+        Ok(s)
+    }
+
+    /// The outline of a flat part at 1:1, for a machine that cuts sheet or plate.
+    pub fn outline(&self) -> Result<crate::cutfile::Outline, String> {
+        crate::cutfile::outline(&self.part, &self.found, &self.holes)
+    }
+
+    /// The smallest x of these triangles.
+    fn from_x(&self, tri: &[usize]) -> f64 {
+        tri.iter().flat_map(|i| self.part.tri[*i]).map(|q| q[0]).fold(f64::MAX, f64::min)
+    }
+
     /// The callouts of a file on this part. Without one there are none.
     pub fn place(&self, calls: Option<&str>) -> Result<Placed, String> {
         calls.map_or_else(|| Ok(Placed::default()), |c| callouts::read(c, &self.part, &self.found, &self.holes))
+    }
+
+    /// The view that shows a size between the features of these words, by the axis along which it is looked at, and each axis along which there is one, with its length in mm.
+    pub fn spans(&self, from: &str, to: &str) -> Result<(usize, Vec<(usize, f64)>), String> {
+        callouts::spans(from, to, &self.part, &self.found, &self.holes)
     }
 
     /// Why these callouts are not taken, or why the tolerance of this name is not put on the drawing. None: it stands.
@@ -693,7 +939,12 @@ impl Model {
         let views = stand(&self.part, t.scale, t.third, t.size, placed)?;
         self.look(&|| false);
         let edges = self.edges.get().ok_or("the views were not worked out.")?;
-        let (sheet, sizes, open) = draw(self, t, placed, &views, edges)?;
+        let section = match &placed.section {
+            Some((letter, at)) => Some(self.open_at(letter, *at)?),
+            None => None,
+        };
+        let edges = [&edges[0], &edges[1], section.as_ref().map_or(&edges[2], |s| &s.behind)];
+        let (sheet, sizes, open) = draw(self, t, placed, &views, edges, section.as_deref())?;
         let told = sizes.into_iter().map(|l| format!("[size] {l}")).chain(placed.told.iter().cloned()).collect();
         let mut j = Job::default();
         let name = "every face has its size";
@@ -703,11 +954,14 @@ impl Model {
         if let Some(why) = t.moved_on(&self.source.0, &self.source.1) {
             j.checks.push(Check::not_checked("the revision and the part", why));
         }
-        j.notes.push("Sizes are places from the lower left corner of each view, to a hundredth of a mm. Tolerances of single sizes, datums and finish are not made up: only the general tolerance of the title block and the callouts that you name stand on it.".into());
+        j.notes.push("Sizes are places from the lower left corner of each view, to a hundredth of a mm, but for those that you placed. Tolerances of single sizes, datums and finish are not made up: only the general tolerance of the title block, and the callouts and tolerances that you name stand on it.".into());
         if self.part.shape.model.size == quarter_solid::Size::Assumed {
             j.notes.push("The file of the part says no unit of length. Its numbers are taken as mm: hold one size against the real part.".into());
         }
-        Ok(Made { sheet, size: t.size, told, checks: j.checks, notes: j.notes, views, scale: t.scale, lo: self.part.shape.low.map(f64::from) })
+        // The words under a section need room too, and so does the end of its line on the front view.
+        let words = |look: usize| if placed.section.is_none() { 0. } else { [6., 6., 0.][look] };
+        let over = [0, 1, 2].map(|look| words(look) + placed.entries.iter().filter(|e| e.look == look).map(|e| entry_size(e).1).sum::<f64>());
+        Ok(Made { sheet, size: t.size, told, checks: j.checks, notes: j.notes, views, scale: t.scale, lo: self.part.shape.low.map(f64::from), hi: self.part.shape.high.map(f64::from), over })
     }
 
     /// What can be chosen on the drawing: flat faces, holes, round outsides, then what is drawn and takes no callout.
@@ -819,8 +1073,8 @@ fn dxf(s: &Sheet) -> String {
         o += &format!("0\nLINE\n8\n{}\n10\n{:.4}\n20\n{:.4}\n11\n{:.4}\n21\n{:.4}\n", ink.layer(), l[0], l[1], l[2], l[3]);
     }
     for (x, y, high, t) in &s.words {
-        // %%c is the sign for a diameter in a DXF, and %%d the one for degrees.
-        o += &format!("0\nTEXT\n8\nSIZES\n10\n{x:.4}\n20\n{y:.4}\n40\n{high}\n1\n{}\n", t.replace('Ø', "%%c").replace('°', "%%d"));
+        // %%c is the sign for a diameter in a DXF, %%d the one for degrees, and %%p the one for plus and minus.
+        o += &format!("0\nTEXT\n8\nSIZES\n10\n{x:.4}\n20\n{y:.4}\n40\n{high}\n1\n{}\n", t.replace('Ø', "%%c").replace('°', "%%d").replace('±', "%%p"));
     }
     o + "0\nENDSEC\n0\nEOF\n"
 }

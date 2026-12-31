@@ -95,6 +95,18 @@ pub fn levels(rows: &[mass::Row]) -> Vec<Line> {
     out
 }
 
+/// The BOM of these uses as a CSV with levels, as `--to` writes it, without prices. A mass that is not known is left blank.
+pub fn csv(rows: &[mass::Row]) -> String {
+    let opt = |v: Option<f64>| v.map_or(String::new(), number);
+    let mut out = HEAD.to_string();
+    for x in levels(rows) {
+        out += &format!("{},{},{},{},{},{},,\n", x.level, cell(&x.part), number(x.qty), number(x.total), opt(x.unit_mass), opt(x.unit_mass.map(|m| m * x.total)));
+    }
+    out + crate::bomtree::END + "\n"
+}
+
+const HEAD: &str = "level,part,quantity,total in the product,mass each (kg),mass total (kg),price each,cost total\n";
+
 fn prices(text: &str) -> Result<BTreeMap<String, f64>, String> {
     let t = tab::read(text, END, "price list", &[("part", &["part", "name", "partnumber"]), ("price", &["price", "unitprice"])])?;
     if t.at.iter().any(Option::is_none) {
@@ -145,7 +157,7 @@ pub fn cli(argv: &[String]) -> (String, String, i32) {
         let mut j = Job::new(format!("BOM from the model {}", std::path::Path::new(file).file_name().unwrap_or_default().to_string_lossy()));
         // What the roll-up of the mass warns of holds for this list too.
         j.notes.extend(r.notes.clone());
-        let mut csv = "level,part,quantity,total in the product,mass each (kg),mass total (kg),price each,cost total\n".to_string();
+        let mut csv = HEAD.to_string();
         let (mut cost, mut unpriced) = (0., vec![]);
         for (i, x) in rows.iter().enumerate() {
             let leaf = rows.get(i + 1).is_none_or(|n| n.level <= x.level);

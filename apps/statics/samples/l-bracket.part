@@ -1,0 +1,39 @@
+name = "L bracket"
+material = "Steel S235"
+
+[values]
+wide = "50 mm"
+thick = "8 mm"
+arm = "70 mm"
+high = "80 mm"
+bolt = "9 mm"
+pin = "11 mm"
+
+[[step]]
+name = "L"
+do = "extrude"
+on = "front"
+by = "wide"
+shape = [{ points = [["0", "0"], ["arm", "0"], ["arm", "thick"], ["thick", "thick"], ["thick", "high"], ["0", "high"]] }]
+
+[[step]]
+name = "Corner"
+do = "fillet"
+by = "8 mm"
+edges = ["L.side 3 & L.side 4"]
+
+[[step]]
+name = "Wall holes"
+do = "cut"
+on = "right"
+lift = "thick"
+through = true
+shape = [{ circle = "bolt", at = ["-12 mm", "68 mm"] }, { circle = "bolt", at = ["-38 mm", "68 mm"] }, { circle = "bolt", at = ["-12 mm", "32 mm"] }, { circle = "bolt", at = ["-38 mm", "32 mm"] }]
+
+[[step]]
+name = "Arm hole"
+do = "cut"
+on = "ground"
+lift = "thick"
+through = true
+shape = [{ circle = "pin", at = ["52 mm", "-25 mm"] }]

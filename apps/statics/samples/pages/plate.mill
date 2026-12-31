@@ -1,0 +1,22 @@
+statics mill certificate 1
+# Made up, to show the format. Change any line.
+ordered grade = S355 J2
+certificate grade = S355J2
+ordered document = 3.1
+certificate document = 3.1
+heat on the certificate = 48213
+heat on the piece = 48213
+order = C: at most 0.20 %
+order = yield strength: at least 355 MPa
+order = elongation: 22 % to 35 %
+certificate = C: 0.17 %
+certificate = Mn: 1.32 %
+certificate = Cr: 0.05 %
+certificate = Mo: 0.02 %
+certificate = V: 0.03 %
+certificate = Ni: 0.10 %
+certificate = Cu: 0.20 %
+certificate = yield strength: 55 ksi
+certificate = elongation: 26 %
+most carbon equivalent = 0.45
+end of the certificate

@@ -10,8 +10,12 @@
 //! tolerance = T2: kind position, zone 0.2 mm, at MMC, datum A+B+C, on holes z 6     every round hole of 6 mm along z: a pattern
 //! tolerance = T3: kind angularity, zone 0.1 mm, angle 30 deg, datum A, on slant y 30
 //! tolerance = T4: kind total runout, zone 0.03 mm, datum D-E, on round x 20
+//! size = S1: from hole z 8 8, to hole z 52 8, along x, above 8 mm, tolerance ±0.1     a size that a person placed, its line 8 mm over the view
+//! size = S2: of holes z 6, tolerance +0.02/0                                         the tolerance of a width
+//! section = A: through hole z 8 8                                                    the right view cut open along the middle of this hole
 //! end of the callouts
 //! ```
+//! A placed size takes the place of an automatic one, so that nothing has its size twice. One that would close a chain, or that goes to a basic place, stands in parentheses: for reference.
 //! Features: `face AXIS PLACE`; `slant AXIS DEGREES`, a leaning flat face that runs along the axis and stands at this angle to the horizontal of that view; `hole AXIS P Q`, the hole along the axis whose middle is
 //! at these two places from the lower corner, in the order x y z; `holes AXIS WIDTH`; `round AXIS WIDTH`, the round outside of this width. A feature that the model does not have, or has twice, is refused.
 //!
@@ -31,7 +35,7 @@ use crate::verdict::Check;
 
 pub const HEADER: &str = "statics callouts 1";
 pub const END: &str = "end of the callouts";
-const KNOWN: &str = "datum, tolerance";
+const KNOWN: &str = "datum, tolerance, size, section";
 const AXES: [&str; 3] = ["x", "y", "z"];
 
 /// One field of a frame.
@@ -55,6 +59,31 @@ pub struct Entry {
     pub datum: Option<String>,
 }
 
+/// On which side of its view the line of a size stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Above,
+    Below,
+    Left,
+    Right,
+}
+
+const SIDES: [(&str, Side); 4] = [("above", Side::Above), ("below", Side::Below), ("left", Side::Left), ("right", Side::Right)];
+
+/// A size between two features that a person placed.
+pub struct Span {
+    pub name: String,
+    /// The axis along which it is looked at, and the one along which it is measured.
+    pub look: usize,
+    pub axis: usize,
+    /// For each end its place along the axis, and from where to where its feature reaches along the other axis of the view. In mm of the part.
+    pub ends: [[f64; 3]; 2],
+    pub side: Side,
+    /// From the outline of the view to the line, in mm on the paper.
+    pub off: f64,
+    pub text: String,
+}
+
 #[derive(Default)]
 pub struct Placed {
     pub entries: Vec<Entry>,
@@ -66,6 +95,13 @@ pub struct Placed {
     pub checks: Vec<Check>,
     /// Faces whose size is written here.
     pub sized: Vec<usize>,
+    pub spans: Vec<Span>,
+    /// An axis and a face whose automatic place along it is left out: a placed size gives it.
+    pub hidden: Vec<(usize, usize)>,
+    /// The letter of a section, and its place along x in the part. It stands in place of the right view.
+    pub section: Option<(String, f64)>,
+    /// Holes and rounds, by their faces, with the tolerance of their width.
+    pub widths: Vec<(usize, String)>,
 }
 
 /// A feature of the model: the numbers of its faces.
@@ -153,6 +189,57 @@ impl Model<'_> {
         most.map_or(self.lo, |i| self.part.places(*i)[0])
     }
 
+    /// The place of a feature along an axis, and from where to where it reaches along the other axis of this view.
+    fn spot(&self, f: &Feature, look: usize, axis: usize) -> [f64; 3] {
+        let (u, w) = others(look);
+        let other = if axis == u { w } else { u };
+        if let Some((_, at, across)) = self.round(f.faces[0]) {
+            return [at[axis], at[other] - across / 2., at[other] + across / 2.];
+        }
+        let place = if let Face::Flat { place, .. } = &self.found[f.faces[0]].face { *place } else { self.lo[axis] };
+        let reach = f.faces.iter().flat_map(|k| self.found[*k].tri.iter()).flat_map(|i| self.part.tri[*i]).fold((f64::MAX, f64::MIN), |m, q| (m.0.min(q[other]), m.1.max(q[other])));
+        [place, reach.0, reach.1]
+    }
+
+    /// The view that shows a size between two features, and the axes along which there is one, each with its length in mm.
+    fn spans(&self, line: usize, a: &Feature, b: &Feature) -> Result<(usize, Vec<(usize, f64)>), String> {
+        // The axis of a flat face, and None for a round one.
+        let flat = |f: &Feature| -> Result<Option<usize>, String> {
+            if f.round {
+                return if f.faces.len() > 1 { Err(format!("line {line}: there are {} of {}. A size goes to one of them: name it by its place.", f.faces.len(), f.says)) } else { Ok(None) };
+            }
+            match &self.found[f.faces[0]].face {
+                Face::Flat { axis, .. } => Ok(Some(*axis)),
+                _ => Err(format!("line {line}: {} leans. A size goes between flat faces along an axis, holes and round outsides.", f.says)),
+            }
+        };
+        let (look, axes) = match (flat(a)?, flat(b)?) {
+            (Some(x), Some(y)) if x == y => (a.look, vec![x]),
+            (Some(_), Some(_)) => return Err(format!("line {line}: {} and {} are square to each other, so there is no distance between them.", a.says, b.says)),
+            (None, None) if a.look == b.look => {
+                let (u, w) = others(a.look);
+                (a.look, vec![u, w])
+            }
+            (None, None) => return Err(format!("line {line}: {} and {} are round in two different views. No view shows a size between them.", a.says, b.says)),
+            (Some(x), None) if x != b.look => (b.look, vec![x]),
+            (None, Some(x)) if x != a.look => (a.look, vec![x]),
+            _ => return Err(format!("line {line}: {} and {} are square to each other, so there is no distance between them.", a.says, b.says)),
+        };
+        let far: Vec<(usize, f64)> = axes.into_iter().map(|x| (x, (self.spot(a, look, x)[0] - self.spot(b, look, x)[0]).abs())).filter(|s| s.1 >= 0.01).collect();
+        if far.is_empty() {
+            return Err(format!("line {line}: {} and {} are at the same place, so there is no distance between them.", a.says, b.says));
+        }
+        Ok((look, far))
+    }
+
+    /// Where the automatic place of a face along an axis stands: the axis, the view and the place from the lower corner.
+    fn auto(&self, k: usize, axis: usize) -> Option<Spot> {
+        match &self.found[k].face {
+            Face::Flat { axis: x, place } => (*x == axis).then(|| (axis, if axis == 1 { 2 } else { 1 }, place - self.lo[axis])),
+            _ => self.round(k).filter(|r| r.0 != axis).map(|r| (axis, r.0, r.1[axis] - self.lo[axis])),
+        }
+    }
+
     /// Whether two round features turn about one line.
     fn one_axis(&self, a: usize, b: usize) -> bool {
         let (Some(a), Some(b)) = (self.round(a), self.round(b)) else { return false };
@@ -171,6 +258,86 @@ impl Model<'_> {
 fn between(a: &Feature, b: &Feature) -> f64 {
     let w = dot(a.way, b.way).abs().min(1.).acos().to_degrees();
     if a.round == b.round { w } else { 90. - w }
+}
+
+/// A place along an axis as one view shows it: the axis, the view, and mm from the lower corner.
+type Spot = (usize, usize, f64);
+/// The lower corner is the same place in all views.
+const CORNER: usize = 9;
+
+fn same_spot(a: &Spot, b: &Spot) -> bool {
+    a.0 == b.0 && a.1 == b.1 && (a.2 - b.2).abs() < 0.01
+}
+
+/// Ties two places by a size. Every group of tied places keeps one automatic place, or holds the corner. Given back is the automatic place that is not needed
+/// any more; None when the two were tied already, so that this size says nothing new. The place of the far end of the part, at `whole`, is kept when there is a choice.
+fn tie(groups: &mut Vec<(Vec<Spot>, Option<Spot>)>, a: Spot, b: Spot, whole: f64) -> Option<Spot> {
+    let mut of = |s: Spot| {
+        let s: Spot = if s.2.abs() < 0.01 { (s.0, CORNER, 0.) } else { s };
+        if let Some(i) = groups.iter().position(|g| g.0.iter().any(|x| same_spot(x, &s))) {
+            return i;
+        }
+        groups.push((vec![s], if s.1 == CORNER { None } else { Some(s) }));
+        groups.len() - 1
+    };
+    let (i, j) = (of(a), of(b));
+    if i == j {
+        return None;
+    }
+    let (x, y) = (groups[i].1, groups[j].1);
+    let end = y.is_some_and(|s| (s.2 - whole).abs() < 0.01);
+    let (gone, stays) = if y.is_none() || (end && x.is_some()) { (x, y) } else { (y, x) };
+    let more = std::mem::take(&mut groups[j].0);
+    groups[i].0.extend(more);
+    groups[i].1 = stays;
+    gone
+}
+
+/// The upper and the lower limit of a tolerance on one size, in mm: ±0.1, +0.1/-0.05, +0.02/0, or 0.1 for both ways.
+pub fn limits(typed: &str) -> Result<(f64, f64), String> {
+    let t = typed.trim();
+    let t = t.strip_suffix("mm").unwrap_or(t).trim_end();
+    let no = || format!("\"{typed}\" is not a tolerance of a size here. Write it in mm, such as ±0.1, +0.1/-0.05 or +0.02/0.");
+    let read = |s: &str| -> Option<f64> {
+        let s = s.trim();
+        if s.is_empty() || !s.chars().all(|c| c.is_ascii_digit() || "+-.".contains(c)) {
+            return None;
+        }
+        s.parse::<f64>().ok().filter(|v| v.is_finite())
+    };
+    let signed = |s: &str| s.trim().starts_with(['+', '-']);
+    let marked = ["±", "+/-", "+-"].iter().find_map(|p| t.strip_prefix(*p));
+    let both = if marked.is_none() && !signed(t) && !t.contains('/') { Some(t) } else { marked };
+    let (up, low) = match both {
+        Some(b) => {
+            let v = read(b).filter(|v| *v > 0. && !signed(b)).ok_or_else(no)?;
+            (v, -v)
+        }
+        None => {
+            let (a, b) = t.split_once('/').ok_or_else(no)?;
+            let one = |s: &str| read(s).filter(|v| *v == 0. || signed(s));
+            let (a, b) = (one(a).ok_or_else(no)?, one(b).ok_or_else(no)?);
+            (a.max(b), a.min(b))
+        }
+    };
+    if up - low <= 0. { Err(no()) } else { Ok((up, low)) }
+}
+
+fn limits_text((up, low): (f64, f64)) -> String {
+    let sign = |v: f64| if v > 0. { format!("+{v}") } else if v < 0. { format!("{v}") } else { "0".to_string() };
+    if up == -low { format!("±{up}") } else { format!("{}/{}", sign(up), sign(low)) }
+}
+
+/// The faces that these words name, by their numbers.
+pub fn faces_of(line: usize, words: &str, part: &Part, found: &[Found], holes: &[Hole]) -> Result<Vec<usize>, String> {
+    let m = Model { part, found, holes, lo: part.shape.low.map(f64::from) };
+    Ok(m.feature(&(line, words.to_string()))?.faces)
+}
+
+/// The view that shows a size between two features of these words, by the axis along which it is looked at, and each axis along which there is one, with its length.
+pub fn spans(from: &str, to: &str, part: &Part, found: &[Found], holes: &[Hole]) -> Result<(usize, Vec<(usize, f64)>), String> {
+    let m = Model { part, found, holes, lo: part.shape.low.map(f64::from) };
+    m.spans(0, &m.feature(&(0, from.to_string()))?, &m.feature(&(0, to.to_string()))?)
 }
 
 fn letter(line: usize, s: &str) -> Result<String, String> {
@@ -348,9 +515,100 @@ pub fn read(text: &str, part: &Part, found: &[Found], holes: &[Hole]) -> Result<
             }
         }
     }
+    // The placed sizes. They come after the tolerances, which say what is basic.
+    let mut tied: Vec<(Vec<Spot>, Option<Spot>)> = vec![];
+    for g in b.many("size") {
+        let (name, k) = named(&g, &["from", "to", "of", "along", "above", "below", "left", "right", "tolerance"])?;
+        if names.contains(&name) {
+            return Err(format!("line {}: \"{name}\" is there twice.", g.0));
+        }
+        names.push(name.clone());
+        let tol = match k.get("tolerance") {
+            Some(t) => Some(limits(&t.1).map_err(|e| format!("line {}: {e}", t.0))?),
+            None => None,
+        };
+        let words = tol.map_or(String::new(), |t| format!(" {}", limits_text(t)));
+        if tol.is_some_and(|t| t.0 - t.1 < 0.1) {
+            out.checks.push(Check::not_checked(format!("{name}, nominal size"), "the size is measured on the model and written to a hundredth of a mm, and its tolerance is less than a tenth wide. Compare the nominal size with the model."));
+        }
+        if let Some(of) = k.get("of") {
+            if tol.is_none() || k.len() != 2 {
+                return Err(format!("line {}: a size \"of\" a hole or a round takes its tolerance and nothing else.", g.0));
+            }
+            let f = m.feature(of)?;
+            if !f.round {
+                return Err(format!("line {}: {} has no width. Choose a hole or a round outside, or a second feature to measure to.", g.0, f.says));
+            }
+            if f.faces.iter().any(|x| out.widths.iter().any(|w| w.0 == *x)) {
+                return Err(format!("line {}: the width of {} has a tolerance already.", g.0, f.says));
+            }
+            out.widths.extend(f.faces.iter().map(|x| (*x, words.trim().to_string())));
+            out.told.push(format!("[size] {name}: width of {},{words}", f.says));
+            continue;
+        }
+        let (from, to) = (m.feature(need(&k, "from", &g)?)?, m.feature(need(&k, "to", &g)?)?);
+        let (look, axes) = m.spans(g.0, &from, &to)?;
+        let along = need(&k, "along", &g)?;
+        let axis = AXES.iter().position(|a| *a == along.1).ok_or_else(|| format!("line {}: \"along {}\" has to be x, y or z.", g.0, along.1))?;
+        let Some(far) = axes.iter().find(|a| a.0 == axis).map(|a| a.1) else {
+            return Err(format!("line {}: there is no distance along {} between {} and {}.", g.0, AXES[axis], from.says, to.says));
+        };
+        let sides: Vec<(&str, Side)> = SIDES.iter().copied().filter(|s| k.contains_key(s.0)).collect();
+        let [(word, side)] = sides[..] else { return Err(format!("line {}: one of above, below, left or right says where the line stands, as in above 8 mm.", g.0)) };
+        if (axis == others(look).0) != matches!(side, Side::Above | Side::Below) {
+            return Err(format!("line {}: the line of a size along {} cannot stand {word} here.", g.0, AXES[axis]));
+        }
+        let off = get(&k, word, &g, Kind::LENGTH)? * 1e3;
+        if !(2.99..=1000.).contains(&off) {
+            return Err(format!("line {}: the line of a size stands 3 mm or more from its view.", g.0));
+        }
+        let basic = |f: &Feature| f.faces.iter().any(|x| out.places.iter().any(|p| p.0 == axis && p.2 == *x));
+        let is_basic = basic(&from) || basic(&to);
+        if is_basic && tol.is_some() {
+            return Err(format!("line {}: {name} goes to a place that a geometric tolerance makes basic along {}. A basic size has no tolerance of its own.", g.0, AXES[axis]));
+        }
+        let mut reference = is_basic;
+        if !is_basic {
+            let whole = f64::from(part.shape.high[axis]) - m.lo[axis];
+            if let (Some(x), Some(y)) = (m.auto(from.faces[0], axis), m.auto(to.faces[0], axis)) {
+                match tie(&mut tied, x, y, whole) {
+                    Some(gone) => {
+                        for f in 0..found.len() {
+                            let there = m.auto(f, axis).is_some_and(|s| same_spot(&s, &gone));
+                            if there && !out.places.iter().any(|p| p.0 == axis && p.2 == f) {
+                                out.hidden.push((axis, f));
+                            }
+                        }
+                    }
+                    None => reference = true,
+                }
+            }
+        }
+        if reference && tol.is_some() {
+            return Err(format!("line {}: the other sizes give {name} already, so it is for reference and takes no tolerance.", g.0));
+        }
+        let long = crate::partdrawing::size(far);
+        let text = if reference { format!("({long})") } else { format!("{long}{words}") };
+        out.told.push(format!("[size] {name}: {} view, {} {text} from {} to {}", ["right", "front", "top"][look], AXES[axis], from.says, to.says));
+        out.spans.push(Span { name, look, axis, ends: [m.spot(&from, look, axis), m.spot(&to, look, axis)], side, off, text });
+    }
+    for g in b.many("section") {
+        let (name, k) = named(&g, &["through"])?;
+        let name = letter(g.0, &name)?;
+        if out.section.is_some() {
+            return Err(format!("line {}: a drawing has one section here, and there is one already.", g.0));
+        }
+        let f = m.feature(need(&k, "through", &g)?)?;
+        let Some((axis, at, _)) = m.round(f.faces[0]).filter(|_| f.faces.len() == 1) else { return Err(format!("line {}: a section goes through the middle of one hole or one round, not {}.", g.0, f.says)) };
+        if axis == 0 {
+            return Err(format!("line {}: {} runs along x, and the section is looked at along x. Choose a hole along y or z.", g.0, f.says));
+        }
+        out.told.push(format!("[section] {name}-{name} through {}, in place of the right view", f.says));
+        out.section = Some((name, at[0]));
+    }
     b.finish(KNOWN)?;
-    if on.is_empty() && out.checks.is_empty() {
-        return Err("there is no datum and no tolerance.".into());
+    if on.is_empty() && out.checks.is_empty() && names.is_empty() && out.section.is_none() {
+        return Err("there is no datum, no tolerance, no size and no section.".into());
     }
     // The size of a hole or a round stands over its frames, so that they belong to it.
     for (f, e) in &mut on {
@@ -368,7 +626,12 @@ pub fn read(text: &str, part: &Part, found: &[Found], holes: &[Hole]) -> Result<
                 Some(l) => format!(" DEPTH {}", crate::partdrawing::size(l)),
                 None => String::new(),
             };
-            e.head = Some(format!("{count}Ø{}{depth}", crate::partdrawing::size(widths.first().copied().unwrap_or(0.))));
+            let tols: Vec<&str> = f.faces.iter().map(|k| out.widths.iter().find(|w| w.0 == *k).map_or("", |w| w.1.as_str())).collect();
+            if tols.windows(2).any(|w| w[0] != w[1]) {
+                return Err(format!("the {} do not all have the same tolerance of their width. Name each hole by its place.", f.says));
+            }
+            let tol = tols.first().filter(|t| !t.is_empty()).map_or(String::new(), |t| format!(" {t}"));
+            e.head = Some(format!("{count}Ø{}{tol}{depth}", crate::partdrawing::size(widths.first().copied().unwrap_or(0.))));
             out.sized.extend(&f.faces);
         }
     }

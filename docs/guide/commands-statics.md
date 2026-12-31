@@ -144,6 +144,7 @@ These have not been through a full test run yet. Check their answers by hand, an
   statics title-block FILE.title [--json]
   statics part-drawing PART.step --title FILE.title [--callouts FILE.callouts] --to OUT.svg|OUT.dxf|OUT.pdf [--to ...] [--json]
   statics fe FILE.fe [--json]
+  statics part-stress FILE.partstress [--report OUT.html] [--json]
   statics topology FILE.topology [--svg OUT.svg] [--json]
   statics frame FILE.frame [--json]
   statics assembly FILE.assembly [--to OUT.stl] [--json]

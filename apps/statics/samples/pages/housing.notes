@@ -1,0 +1,11 @@
+statics notes 1
+# Made up, to show the format. Change any line.
+material = 6061 plate, AMS 4027
+feature = bore: hole, tolerance 0.021 mm
+feature = pilot: shaft, tolerance 0.006 mm
+finish = all over: Ra 3.2 um
+finish = bore: Ra 0.8 um
+heat treatment = age: standard AMS 2770, hardness 95 HBW to 110 HBW, when before finish machining
+coating = anodize: standard MIL-A-8625 type II class 2, thickness 8 um to 12 um, sizes after coating, bare pilot
+note = break sharp edges 0.1 mm to 0.3 mm
+end of the notes

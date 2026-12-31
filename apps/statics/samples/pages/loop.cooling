@@ -1,0 +1,20 @@
+statics cooling 1
+# Made up, to show the format. Change any line.
+heat = 2 kW
+coolant density = 1050 kg/m3
+coolant heat = 3500 J/kg/K
+coolant viscosity = 0.002 Pa*s
+air = 30 C
+air flow = 0.2 kg/s
+air heat = 1005 J/kg/K
+hottest coolant = 60 C
+pipe length = 6 m
+pipe roughness = 0.0015 mm
+losses = 8
+part loss = 20 kPa at 10 l/min
+pipes = 8 10 12 16 mm
+fastest = 1.5 m/s
+cooler = C1: UA 70 W/K, loss 12 kPa at 10 l/min
+cooler = C2: UA 110 W/K, loss 15 kPa at 10 l/min
+pump = P1: 0 l/min 80 kPa, 10 l/min 60 kPa, 20 l/min 20 kPa
+end of the cooling

@@ -76,6 +76,11 @@ pub struct Part {
 
 impl Part {
     pub fn read(name: &str, bytes: &[u8]) -> Result<Part, String> {
+        Part::read_up_to(name, bytes, MOST)
+    }
+
+    /// The same for one who does not hold every look against every triangle.
+    pub fn read_up_to(name: &str, bytes: &[u8], most: usize) -> Result<Part, String> {
         let m = quarter_solid::read(name, bytes)?;
         if m.missing > 0 {
             return Err(format!("{} face(s) of the file could not be read, so the part is not whole.", m.missing));
@@ -90,8 +95,8 @@ impl Part {
         if shape.loose > 0 {
             return Err(format!("the surface has {} open edges, so inside and outside are not known.", shape.loose));
         }
-        if shape.model.faces.len() > MOST {
-            return Err(format!("the part has {} triangles, more than the {MOST} that are looked at here.", shape.model.faces.len()));
+        if shape.model.faces.len() > most {
+            return Err(format!("the part has {} triangles, more than the {most} that are looked at here.", shape.model.faces.len()));
         }
         let mut tri: Vec<[V; 3]> = (0..shape.model.faces.len()).map(|f| shape.model.corners(f).map(|p| p.map(f64::from))).collect();
         if tri.iter().map(|t| dot(t[0], cross(t[1], t[2]))).sum::<f64>() < 0. {

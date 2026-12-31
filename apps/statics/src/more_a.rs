@@ -22,6 +22,7 @@ pub const COMMANDS: &[(&str, Cmd)] = &[
     ("title-block", crate::titleblock::cli),
     ("part-drawing", crate::partdrawing::cli),
     ("fe", crate::fe::cli),
+    ("part-stress", crate::partstress::cli),
     ("topology", crate::topology::cli),
     ("frame", crate::frame::cli),
     ("assembly", crate::mates::cli),
@@ -52,6 +53,7 @@ pub const USAGE: &str = "\
 \x20 statics title-block FILE.title [--json]\n\
 \x20 statics part-drawing PART.step --title FILE.title [--callouts FILE.callouts] --to OUT.svg|OUT.dxf|OUT.pdf [--to ...] [--json]\n\
 \x20 statics fe FILE.fe [--json]\n\
+\x20 statics part-stress FILE.partstress [--report OUT.html] [--json]\n\
 \x20 statics topology FILE.topology [--svg OUT.svg] [--json]\n\
 \x20 statics frame FILE.frame [--json]\n\
 \x20 statics assembly FILE.assembly [--to OUT.stl] [--json]\n\

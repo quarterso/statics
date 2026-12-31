@@ -5781,7 +5781,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "statics"
-version = "0.1.9"
+version = "0.2.0"
 dependencies = [
  "ed25519-dalek",
  "flate2",
@@ -5791,6 +5791,7 @@ dependencies = [
  "quarter-explain",
  "quarter-link",
  "quarter-markup",
+ "quarter-model",
  "quarter-part",
  "quarter-report",
  "quarter-shell",
@@ -5804,7 +5805,7 @@ dependencies = [
 
 [[package]]
 name = "statics-ui"
-version = "0.1.9"
+version = "0.2.0"
 dependencies = [
  "env_logger",
  "gpui",

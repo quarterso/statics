@@ -11,6 +11,7 @@ use gpui::{AnyElement, ClipboardItem, Context, FontWeight, div, prelude::*, px};
 use quarter_kit::FollowsFocus;
 use quarter_kit::{Kind, button, c, small_title};
 use quarter_solid::step::Assembly;
+use statics::margins::Say;
 use statics::mass::Rollup;
 
 use crate::state::{Behind, Next, Statics, can_read, name_of, shut};
@@ -46,6 +47,8 @@ pub struct Mass {
     /// The last sum found more than one use. Only then is the panel shown, and only then does the part page leave the mass
     /// to it. A file of one part keeps the mass of the part page, with its material.
     pub assembly: bool,
+    /// What the clash check of this assembly found: each line with its result.
+    pub clash: Option<Result<Vec<(Option<Say>, String)>, String>>,
     ticket: u64,
     pub once: Option<Parsed>,
     /// The page is still reading the file, and the sum waits for what it finds.
@@ -57,7 +60,7 @@ static TICKETS: AtomicU64 = AtomicU64::new(0);
 
 impl Mass {
     pub fn new(title: String, source: Source) -> Mass {
-        Mass { title, source, list: None, list_of: None, result: None, assembly: false, ticket: 0, once: None, waiting: false }
+        Mass { title, source, list: None, list_of: None, result: None, assembly: false, clash: None, ticket: 0, once: None, waiting: false }
     }
 
     /// The words that Copy as text puts on the clipboard.
@@ -146,6 +149,69 @@ impl Statics {
     pub fn mass_toggle(&mut self, cx: &mut Context<Self>) {
         self.mass_hidden = !self.mass_hidden;
         cx.notify();
+    }
+
+    /// Looks whether two bodies of the assembly are in each other. The answer goes into the panel only when the same file is still open.
+    pub fn mass_clash(&mut self, cx: &mut Context<Self>) {
+        self.part_files(true, cx);
+        let Some(m) = self.part.as_ref().and_then(|p| p.mass.as_ref()) else { return };
+        let (title, source) = (m.title.clone(), m.source.clone());
+        // The file as it is before it is read.
+        let of = |s: &Source| match s { Source::File(p) => stamp(p), Source::Text(_) => None };
+        let (seen, name, from) = (of(&source), title.clone(), source.clone());
+        quarter_kit::work::run(self, |s| &mut s.clashing, "Checking for clashes", cx, move |_: &quarter_kit::work::Signal| {
+            let bytes = match &from {
+                Source::File(p) => quarter_kit::disk::read_whole(p, quarter_kit::disk::LARGEST_PART).map_err(|e| format!("{} could not be read: {e}", name_of(p)))?,
+                Source::Text(t) => t.as_bytes().to_vec(),
+            };
+            // An example has a name without the ending that says what it is.
+            let name = match &from { Source::File(p) => name_of(p), Source::Text(_) => "example.step".to_string() };
+            let job = statics::clash::run(&name, &bytes)?;
+            let mut lines: Vec<(Option<Say>, String)> = job.checks.iter().map(|c| (Some(c.say), format!("{}: {}", c.name, c.detail))).collect();
+            lines.extend(job.values.iter().map(|(n, v, u)| (None, format!("{n}: {} {u}", quarter_units::number(*v)).trim_end().to_string())));
+            lines.extend(job.notes.iter().map(|n| (None, n.clone())));
+            Ok::<_, String>(lines)
+        }, move |s, found: Result<Vec<(Option<Say>, String)>, String>, cx| {
+            if of(&source) != seen {
+                return s.say("No clash result: the file changed while it was checked. Check it again.", false, cx);
+            }
+            if let Some(m) = s.part.as_mut().and_then(|p| p.mass.as_mut()).filter(|m| m.title == name) {
+                m.clash = Some(found);
+            }
+            cx.notify();
+        });
+        cx.notify();
+    }
+
+    /// The parts of the assembly with their levels, quantities and masses, as a table.
+    pub fn mass_bom(&mut self, cx: &mut Context<Self>) {
+        // A last look: the numbers may be of the file before.
+        self.part_files(true, cx);
+        if let Some(w) = self.part.as_ref().and_then(|p| p.behind.held.clone()) {
+            return self.say(format!("Not saved. {w}"), false, cx);
+        }
+        let Some(m) = self.part.as_ref().and_then(|p| p.mass.as_ref()) else { return };
+        let Some(Ok(r)) = &m.result else { return self.say("Not saved: the parts are not added up.", false, cx) };
+        let (csv, open) = (statics::bomfrom::csv(&r.rows), r.rows.len() - r.counted());
+        let next = match &m.source { Source::File(p) => p.parent().map(Path::to_path_buf), Source::Text(_) => None };
+        let stem = Path::new(&m.title).file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        let rx = cx.prompt_for_new_path(&quarter_kit::save::dir(next.as_deref()), Some(&format!("{stem} BOM.csv")));
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(f))) = rx.await {
+                let f = quarter_kit::save::with_extension(f, "csv");
+                quarter_kit::save::used(&f);
+                let wrote = statics::shop::replace(&f, csv.as_bytes());
+                this.update(cx, |s, cx| match wrote {
+                    Ok(()) => {
+                        let told = format!("Saved {}.{}", f.display(), if open > 0 { format!(" {open} uses have no known mass, and it is blank there.") } else { String::new() });
+                        quarter_kit::report::saved_as(&told, &f);
+                        s.say(told, open == 0, cx);
+                    }
+                    Err(e) => s.say(format!("Not saved: {}: {e}.", name_of(&f)), false, cx),
+                }).ok();
+            }
+        })
+        .detach();
     }
 
     pub fn ask_densities(&mut self, cx: &mut Context<Self>) {
@@ -296,9 +362,21 @@ impl Statics {
             .child(div().text_size(px(12.5)).font_weight(FontWeight::MEDIUM).truncate().child(m.title.clone()))
             .child(body)
             .child(quiet(list))
-            .child(div().flex().gap_2().pt_1()
+            .child(div().flex().flex_wrap().gap_2().pt_1()
+                .child(button(t, "mass-bom", "Save BOM…", Some("list-todo"), Kind::Quiet, cx.listener(|s, _, _, cx| s.mass_bom(cx))))
+                .child(button(t, "mass-clash", "Check for clashes", Some("layers"), Kind::Quiet, cx.listener(|s, _, _, cx| s.mass_clash(cx))))
                 .child(button(t, "mass-densities", "Densities…", Some("folder-open"), Kind::Quiet, cx.listener(|s, _, _, cx| s.ask_densities(cx))))
                 .child(button(t, "mass-copy", "Copy as text", Some("copy"), Kind::Quiet, cx.listener(|s, _, _, cx| s.mass_copy(cx)))))
+            .when(self.clashing.is_some(), |d| d.child(quiet("Checking for clashes…".into())))
+            .children(m.clash.as_ref().filter(|_| self.clashing.is_none()).map(|found| div().debug_selector(|| "mass-clashes".into()).flex().flex_col().gap_1().pt_2().child(small_title(t, "Clashes")).children(match found {
+                Err(e) => vec![warn(format!("Not checked: {e}"))],
+                Ok(lines) => lines.iter().take(60).map(|(say, l)| match say {
+                    Some(Say::Pass) => div().text_size(px(12.)).text_color(c(t.added_ink)).child(format!("PASS. {l}")),
+                    Some(Say::Fail) => div().text_size(px(12.)).text_color(c(t.removed_ink)).child(format!("FAIL. {l}")),
+                    Some(Say::NotChecked) => warn(format!("Not checked. {l}")),
+                    None => quiet(l.clone()),
+                }).collect(),
+            })))
             .into_any_element()
     }
 }
@@ -522,5 +600,22 @@ mod tests {
         s.update(cx, |s, cx| s.mass_toggle(cx));
         cx.run_until_parked();
         assert!(cx.debug_bounds("mass-panel").is_some() && cx.debug_bounds("material").is_none());
+    }
+
+    /// Two boxes, 100 and 40 mm long, 200 mm apart: no clash, and a BOM of two lines.
+    #[gpui::test]
+    fn an_assembly_is_checked_for_clashes(cx: &mut gpui::TestAppContext) {
+        let (s, cx) = window(cx);
+        s.update(cx, |s, cx| s.sample("boxes", cx));
+        cx.run_until_parked();
+        s.update(cx, |s, cx| s.mass_clash(cx));
+        cx.run_until_parked();
+        s.read_with(cx, |s, _| {
+            let m = s.part.as_ref().unwrap().mass.as_ref().unwrap();
+            let lines = m.clash.as_ref().expect("an answer").as_ref().unwrap();
+            assert!(lines.iter().any(|l| l.0 == Some(statics::margins::Say::Pass) && l.1.contains("no clash")), "{lines:?}");
+            let csv = statics::bomfrom::csv(&m.result.as_ref().unwrap().as_ref().unwrap().rows);
+            assert!(csv.starts_with("level,part,quantity") && csv.lines().any(|l| l.starts_with("1,A,1,1,0.785")) && csv.lines().any(|l| l.starts_with("1,B,1,1,0.1728")), "{csv}");
+        });
     }
 }

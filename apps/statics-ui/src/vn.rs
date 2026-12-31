@@ -99,8 +99,9 @@ impl Statics {
             _ => {}
         }
         let (name, page, on, choice, said) = (v.name.clone(), self.page, self.vn_on, self.open_choice, self.notice.take());
+        let written = self.written_on;
         self.open_vn(&f, cx);
-        (self.page, self.vn_on, self.open_choice) = (page, on, choice);
+        (self.page, self.vn_on, self.open_choice, self.written_on) = (page, on, choice, written);
         // Nothing is said of it on another page: the diagram, or why there is none, is there when this one comes to the front.
         if page != Page::Sums || !on {
             self.notice = said;
@@ -121,7 +122,7 @@ impl Statics {
             self.remember(p);
         }
         self.vn = Some(Shown { name: name.clone(), path, got, behind, sum });
-        (self.page, self.vn_on, self.open_choice) = (Page::Sums, true, None);
+        (self.page, self.vn_on, self.written_on, self.open_choice) = (Page::Sums, true, None, None);
         match refused {
             Some(why) => self.say(format!("{name} was not drawn. {why}"), false, cx),
             None => {

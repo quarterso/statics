@@ -1,6 +1,6 @@
 # Statics: getting started
 
-> This is the source only. There are no downloads or installers: build the apps as BUILD.md at the top of the source says.
+> Downloads, when there are any, are under Releases. How to install one is under Install in the [README](../../README.md). To build the app yourself, see [BUILD.md](../../BUILD.md).
 
 Statics is the app for mechanical parts: open a part, set the load and the material, and check that it holds.
 
@@ -10,10 +10,10 @@ Nothing is installed and no administrator is needed. To remove Statics, delete t
 | System | Steps | The warning, because nothing is signed yet |
 |---|---|---|
 | Windows 10 or 11, 64 bit | Right-click the zip, **Properties**, tick **Unblock** if it is there. Unpack. Open `Statics\Statics.exe` | "Windows protected your PC": **More info**, **Run anyway** |
-| macOS 11 or newer | Unpack. Open `Statics.app` | macOS says it cannot check the app: **System Settings**, **Privacy & Security**, **Open Anyway** |
+| macOS 12 or newer | Open the `.dmg`, drag the app to Applications. Open `Statics.app` | macOS says it cannot check the app: **System Settings**, **Privacy & Security**, **Open Anyway** |
 | Linux with a desktop | Unpack. In a terminal: `chmod +x Statics/Statics`, then `./Statics/Statics` | None |
 
-Run only what you got from us. If a `.sha256` file came with it, check it first ([how](start.md#check-the-download)).
+Run only what you got from us. Check it first with `SHA256SUMS` from the same page ([how](start.md#check-the-download)).
 
 ## Your first task
 1. On the start page click **Try the worked example**. A check sheet for the arm of a small crane opens on the check that failed, the deflection.

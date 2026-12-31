@@ -115,11 +115,11 @@ impl Statics {
         let out = full(s, &given, None);
         let list = quarter_kit::dock::region(t).flex().flex_col().flex_none().w(px(224.)).min_h_0().child(div().px_3().pt_2p5().pb_1p5().child(small_title(t, "Calculations"))).child(
             div().id("sums").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().follows_focus().px_1p5().pb_2().children(SUMS.iter().enumerate().map(|(i, x)| {
-                let on = i == self.sum && !self.vn_on;
+                let on = i == self.sum && !self.vn_on && self.written_on.is_none();
                 quarter_kit::reach(t, div().id(x.id)).role(Role::Button).aria_label(x.name).aria_selected(on).flex().flex_none().items_center().gap_2().h(px(30.)).px_2().rounded(px(10.)).cursor_pointer().when(on, |d| d.bg(c(t.surface_selected)).font_weight(FontWeight::MEDIUM)).when(!on, |d| d.hover(|h| h.bg(c(t.surface_hover))))
                     .child(icon("equal", 14., c(if on { t.ink } else { t.ink_3 }))).child(x.name)
                     .on_click(cx.listener(move |s, _, _, cx| {
-                        (s.sum, s.open_choice, s.vn_on) = (i, None, false);
+                        (s.sum, s.open_choice, s.vn_on, s.written_on) = (i, None, false, None);
                         s.sum_boxes(cx);
                         cx.notify();
                     }))
@@ -130,12 +130,16 @@ impl Statics {
                 quarter_kit::reach(t, div().id("sum-vn")).role(Role::Button).aria_label("V-n diagram").aria_selected(on).flex().flex_none().items_center().gap_2().h(px(30.)).px_2().rounded(px(10.)).cursor_pointer().when(on, |d| d.bg(c(t.surface_selected)).font_weight(FontWeight::MEDIUM)).when(!on, |d| d.hover(|h| h.bg(c(t.surface_hover))))
                     .child(icon("equal", 14., c(if on { t.ink } else { t.ink_3 }))).child("V-n diagram")
                     .on_click(cx.listener(|s, _, _, cx| {
-                        (s.vn_on, s.open_choice) = (true, None);
+                        (s.vn_on, s.open_choice, s.written_on) = (true, None, None);
                         s.vn_wake(cx);
                         cx.notify();
                     }))
-            }),
+            })
+            .child(self.written_list(cx)),
         );
+        if let Some(kind) = self.written_on {
+            return quarter_kit::dock::split(t).flex_1().min_w_0().min_h_0().child(list).child(self.written_page(kind, cx));
+        }
         if self.vn_on {
             return quarter_kit::dock::split(t).flex_1().min_w_0().min_h_0().child(list).child(self.vn_page(cx));
         }
