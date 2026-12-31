@@ -1,0 +1,89 @@
+name = "Shaft support"
+
+[[part]]
+name = "Base"
+file = "base.part"
+number = "QS-101"
+fixed = true
+
+[[part]]
+name = "Block"
+file = "block.part"
+number = "QS-102"
+at = [0, 0, 8]
+
+[[part]]
+name = "Shaft"
+file = "shaft.part"
+number = "QS-103"
+at = [0, -50, 30]
+turn = [-90, 0, 0]
+
+[[part]]
+name = "Screw"
+file = "screw.part"
+number = "ISO 4762 M5 x 16"
+at = [-30, 0, 16]
+turn = [180, 0, 0]
+
+[[part]]
+name = "Screw 2"
+file = "screw.part"
+number = "ISO 4762 M5 x 16"
+at = [30, 0, 16]
+turn = [180, 0, 0]
+
+[[mate]]
+name = "Mate 1"
+do = "against"
+part = ["Block", "Body.bottom"]
+to = ["Base", "Plate.top"]
+
+[[mate]]
+name = "Mate 2"
+do = "concentric"
+part = ["Block", "Insert holes.wall 1"]
+to = ["Base", "Screw holes.wall 1"]
+
+[[mate]]
+name = "Mate 3"
+do = "concentric"
+part = ["Block", "Insert holes.wall 2"]
+to = ["Base", "Screw holes.wall 2"]
+
+[[mate]]
+name = "Mate 4"
+do = "concentric"
+part = ["Shaft", "Rod.wall"]
+to = ["Block", "Bore.wall"]
+
+[[mate]]
+name = "Mate 5"
+do = "flush"
+part = ["Shaft", "Rod.top"]
+to = ["Block", "Body.side 3"]
+by = "35 mm"
+
+[[mate]]
+name = "Mate 6"
+do = "concentric"
+part = ["Screw", "Shank.wall"]
+to = ["Base", "Screw holes.wall 1"]
+
+[[mate]]
+name = "Mate 7"
+do = "against"
+part = ["Screw", "Head.bottom"]
+to = ["Base", "Plate.bottom"]
+
+[[mate]]
+name = "Mate 8"
+do = "concentric"
+part = ["Screw 2", "Shank.wall"]
+to = ["Base", "Screw holes.wall 2"]
+
+[[mate]]
+name = "Mate 9"
+do = "against"
+part = ["Screw 2", "Head.bottom"]
+to = ["Base", "Plate.bottom"]

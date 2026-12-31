@@ -204,6 +204,24 @@ fn gap(a: &T, b: &T) -> f64 {
     d
 }
 
+/// Whether a plane stands between two pieces of surface, with the true surface that each stands for. That one bulges out of
+/// its triangle along the normal, by no more than the second number, and not along the triangle: the wall of a hole that
+/// ends at a flat face never goes through that face. So two plates on each other are clear, also around their holes.
+fn parted(a: (&T, f64), b: (&T, f64), tol: f64) -> bool {
+    let unit = |v: P| { let l = len(v); (l > 1e-12).then(|| v.map(|x| x / l)) };
+    let side = |t: &T, i: usize| sub(t[(i + 1) % 3], t[i]);
+    let (Some(na), Some(nb)) = (unit(cross(side(a.0, 0), side(a.0, 1))), unit(cross(side(b.0, 0), side(b.0, 1)))) else { return false };
+    let reach = |(t, sag): (&T, f64), n: P, d: P| {
+        let out = if dot(n, d).abs() < 1e-4 { 0. } else { sag };
+        let (lo, hi) = t.iter().map(|p| dot(*p, d)).fold((f64::MAX, f64::MIN), |m, v| (m.0.min(v), m.1.max(v)));
+        (lo - out, hi + out)
+    };
+    [na, nb].into_iter().chain((0..3).flat_map(|i| [side(a.0, i), side(b.0, i)]).filter_map(unit)).any(|d| {
+        let (x, y) = (reach(a, na, d), reach(b, nb, d));
+        x.1 <= y.0 + tol || y.1 <= x.0 + tol
+    })
+}
+
 /// Whether, somewhere, the two come so close that their round faces could be in each other between the corners.
 fn may_touch_round(a: &[T], sa: &[f64], b: &[T], sb: &[f64], tol: f64) -> Result<bool, ()> {
     let most = sa.iter().chain(sb).fold(0.0f64, |m, v| m.max(*v));
@@ -218,7 +236,7 @@ fn may_touch_round(a: &[T], sa: &[f64], b: &[T], sb: &[f64], tol: f64) -> Result
     }
     Ok(na.iter().any(|x| nb.iter().any(|y| {
         let reach = x.1 + y.1;
-        reach > 0. && !apart(x.2, y.2, reach + tol) && gap(&x.0, &y.0) <= reach + tol
+        reach > 0. && !apart(x.2, y.2, reach + tol) && gap(&x.0, &y.0) <= reach + tol && !parted((&x.0, x.1), (&y.0, y.1), tol)
     })))
 }
 
@@ -388,5 +406,26 @@ mod tests {
         // Well in each other is a clash, and well apart is clear.
         assert!(matches!(judge(&a, &round(90, 100., 190., half), 0.002), Found::Clash(_)));
         assert!(matches!(judge(&a, &round(90, 100., 205., half), 0.002), Found::Clear));
+    }
+
+    /// A bar that stands on another one touches it, and is clear: the round walls end at the plane between them. One that
+    /// stands 0.01 deep in it is not, and a pin that fills its hole still cannot be told.
+    #[test]
+    fn round_walls_that_end_at_a_flat_face_do_not_doubt_it() {
+        let up = |t: Vec<T>, z: f64| t.into_iter().map(|t| t.map(|p| [p[0], p[1], p[2] + z])).collect::<Vec<T>>();
+        let a = round(90, 100., 0., 0.);
+        assert!(matches!(judge(&a, &up(round(90, 100., 0., 0.), 10.), 0.002), Found::Clear));
+        assert!(matches!(judge(&a, &up(round(90, 60., 20., 0.), 10.), 0.002), Found::Clear));
+        assert!(!matches!(judge(&a, &up(round(90, 60., 20., 0.), 9.99), 0.002), Found::Clear));
+        // A ring around a pin of its own width: inner wall at 60, looking in.
+        let (pin, wide) = (round(90, 60., 0., 0.), round(90, 100., 0., 0.));
+        let wall = |t: &T| t.iter().all(|p| p[0].hypot(p[1]) > 1.);
+        let mut ring: Vec<T> = wide.iter().filter(|t| wall(t)).copied().chain(pin.iter().filter(|t| wall(t)).map(|t| [t[0], t[2], t[1]])).collect();
+        for i in 0..90 {
+            let at = |i: usize, r: f64, z: f64| { let a = std::f64::consts::TAU * (i % 90) as f64 / 90.; [r * a.cos(), r * a.sin(), z] };
+            ring.extend([[at(i, 60., 10.), at(i, 100., 10.), at(i + 1, 100., 10.)], [at(i, 60., 10.), at(i + 1, 100., 10.), at(i + 1, 60., 10.)]]);
+            ring.extend([[at(i, 60., 0.), at(i + 1, 100., 0.), at(i, 100., 0.)], [at(i, 60., 0.), at(i + 1, 60., 0.), at(i + 1, 100., 0.)]]);
+        }
+        assert!(matches!(judge(&ring, &pin, 0.002), Found::Unsure(_)));
     }
 }

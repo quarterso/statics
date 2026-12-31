@@ -2,6 +2,7 @@
 //! it, again after every change ([`solid`]). Faces are known by the step that made them, such as "Plate.top", and
 //! edges by the two faces beside them, so a rounded edge finds its edge again when a size changes.
 
+pub mod assembly;
 pub mod draw;
 /// The command line of `statics-part`, also run by the window's program when it is started with `--part`.
 pub mod part_cli;

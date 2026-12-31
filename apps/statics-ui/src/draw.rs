@@ -226,7 +226,7 @@ impl Statics {
             v
         });
         cx.subscribe(&view, |s, _, e: &SolidEvent, cx| {
-            if let SolidEvent::Pressed { face, wire, spot } = e {
+            if let SolidEvent::Pressed { face, wire, spot, .. } = e {
                 s.draw_pressed(*face, *wire, *spot, cx);
             }
             if let SolidEvent::Pen(p) = e {

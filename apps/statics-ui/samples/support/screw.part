@@ -1,0 +1,24 @@
+name = "M5 x 16 ISO 4762"
+material = "Steel S235"
+rules = 2
+
+[[step]]
+name = "Shank"
+do = "extrude"
+on = "ground"
+by = "16 mm"
+shape = [{ circle = "5 mm" }]
+
+[[step]]
+name = "Head"
+do = "extrude"
+on = "Shank.top"
+by = "5 mm"
+shape = [{ circle = "8.5 mm" }]
+
+[[step]]
+name = "Key"
+do = "cut"
+on = "Head.top"
+by = "2.5 mm"
+shape = [{ polygon = ["6", "4 mm"] }]

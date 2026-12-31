@@ -6,6 +6,8 @@
 //! statics-part FILE.part --json               the same as data
 //! statics-part FILE.part ... --layout L.part  its values that say "layout" are taken from the sketch of L.part
 //! statics-part FILE.part --sizes T.csv --to FOLDER   the part in each of the sizes of a table, written as NAME.part and NAME.step
+//! statics-part FILE.assy                      solve the mates of an assembly, and say what is free and what it weighs
+//! statics-part FILE.assy OUT.step [LIST.csv]  and write it as STEP, and its parts list
 //! ```
 //! What was made, but may not be as it was meant, is told: a part in loose pieces, or a hole that ended up outside.
 //! Ends with 0 when every step worked, 1 when one did not, and 2 when the file cannot be read.
@@ -95,6 +97,69 @@ fn family(doc: &Doc, table: &str, folder: &std::path::Path, json: bool) -> u8 {
     bad as u8
 }
 
+/// An assembly: its mates are solved, and what came out is told and written. 0 when every part was read and every mate holds.
+fn assembly(from: &str, to: &[&String], json: bool, sized: bool) -> u8 {
+    use crate::assembly::{Shelf, csv, rows, stand, step, weight};
+    if sized {
+        eprintln!("--layout, --sizes and --to are for one part, not for an assembly.");
+        return 2;
+    }
+    if let Some(f) = to.iter().find(|f| ![".step", ".stp", ".csv"].iter().any(|e| f.ends_with(e))) {
+        eprintln!("{f}: it has to end with .step or .csv");
+        return 2;
+    }
+    let mut doc = match std::fs::read_to_string(from).map_err(|e| e.to_string()).and_then(|t| crate::doc::assembly::Assembly::read(&t)) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("{from}: {e}");
+            return 2;
+        }
+    };
+    let folder = std::path::Path::new(from).parent().unwrap_or(std::path::Path::new("")).to_path_buf();
+    let mut shelf = Shelf::default();
+    shelf.fill(&doc, &|f| std::fs::read(folder.join(f)).map_err(|e| e.to_string()));
+    let s = stand(&mut doc, &shelf, None);
+    let mut bad = !s.whole();
+    let list = rows(&doc, &shelf);
+    for f in to {
+        let out = if f.ends_with(".csv") { Ok(csv(&list)) } else { step(&doc, &shelf) };
+        if let Err(e) = out.and_then(|t| std::fs::write(f, t).map_err(|e| e.to_string())) {
+            eprintln!("{f}: {e}");
+            bad = true;
+        }
+    }
+    let w = weight(&doc, &shelf);
+    if json {
+        let q = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', " "));
+        let num = |v: Option<f64>| v.map_or("null".into(), |v| near(v).to_string());
+        println!(
+            "{{\"name\":{},\"free\":{},\"parts\":[{}],\"mates\":[{}],\"parts_list\":[{}],\"mass_g\":{},\"centre_mm\":{}}}",
+            q(&doc.name),
+            s.total,
+            doc.parts.iter().enumerate().map(|(i, p)| format!("{{\"name\":{},\"file\":{},\"at_mm\":[{}],\"turn_deg\":[{}],\"fixed\":{},\"free\":{},\"wrong\":{}}}", q(&p.name), q(&p.file), three(p.at), three(p.turn), p.fixed, s.free[i], shelf.get(&p.file).err().map_or("null".into(), |e| q(&e)))).collect::<Vec<_>>().join(","),
+            doc.mates.iter().zip(&s.mates).map(|(m, w)| format!("{{\"name\":{},\"holds\":{},\"why\":{}}}", q(&m.name), if m.off { "null".to_string() } else { w.is_ok().to_string() }, w.as_ref().err().map_or("null".into(), |e| q(e)))).collect::<Vec<_>>().join(","),
+            list.iter().map(|r| format!("{{\"number\":{},\"name\":{},\"count\":{},\"material\":{},\"each_g\":{}}}", q(&r.number), q(&r.name), r.count, q(&r.material), num(r.each))).collect::<Vec<_>>().join(","),
+            num(w.total),
+            w.centre.map_or("null".into(), |c| format!("[{}]", three(c))),
+        );
+    } else {
+        println!("{}: {} parts, {} mates, {}", doc.name, doc.parts.len(), doc.mates.len(), if s.total == 0 { "nothing can move".to_string() } else { format!("{} ways left to move", s.total) });
+        for (i, p) in doc.parts.iter().enumerate() {
+            println!("  {:<18} at {}, {}", p.name, three(p.at).replace(',', ", "), shelf.get(&p.file).err().unwrap_or_else(|| s.words(i, p.fixed)));
+        }
+        for (m, w) in doc.mates.iter().zip(&s.mates) {
+            if let Err(e) = w {
+                println!("  {}: {e}", m.name);
+            }
+        }
+        for r in &list {
+            println!("  {} x {}, {}{}", r.count, r.name, if r.material.is_empty() { "no material" } else { &r.material }, r.each.map_or(String::new(), |m| format!(", {:.2} g each", m)));
+        }
+        println!("  mass       {}", match (w.total, w.open.as_slice()) { (Some(t), _) => format!("{t:.2} g"), (None, open) => format!("not known: no density or no volume for {}", open.join(", ")) });
+    }
+    bad as u8
+}
+
 /// The whole command line of `statics-part`, with the words after the program's name; what it gives back is the exit code. `Statics.exe --part` runs it too:
 /// the window's program holds the one copy of the geometry engine.
 pub fn run(args: Vec<String>) -> u8 {
@@ -123,9 +188,12 @@ pub fn run(args: Vec<String>) -> u8 {
     let json = args.iter().any(|a| a == "--json");
     let files: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
     let Some((from, to)) = files.split_first() else {
-        eprintln!("usage: statics-part FILE.part [OUT.step] [OUT.stl] [--layout LAYOUT.part] [--json]\n       statics-part FILE.part --sizes TABLE.csv --to FOLDER [--json]");
+        eprintln!("usage: statics-part FILE.part [OUT.step] [OUT.stl] [--layout LAYOUT.part] [--json]\n       statics-part FILE.part --sizes TABLE.csv --to FOLDER [--json]\n       statics-part FILE.assy [OUT.step] [LIST.csv] [--json]");
         return 2;
     };
+    if std::path::Path::new(from).extension().is_some_and(|e| e.eq_ignore_ascii_case(crate::doc::assembly::ENDS)) {
+        return assembly(from, to, json, layout.is_some() || sizes.is_some() || folder.is_some());
+    }
     let doc = match std::fs::read_to_string(from).map_err(|e| e.to_string()).and_then(|t| Doc::read(&t)) {
         Ok(d) => d,
         Err(e) => {

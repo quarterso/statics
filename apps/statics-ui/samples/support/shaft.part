@@ -1,0 +1,13 @@
+name = "Shaft"
+material = "Steel S235"
+rules = 2
+
+[values]
+long = "100 mm"
+
+[[step]]
+name = "Rod"
+do = "extrude"
+on = "ground"
+by = "long"
+shape = [{ circle = "20 mm" }]

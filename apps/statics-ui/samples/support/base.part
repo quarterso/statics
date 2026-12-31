@@ -1,0 +1,25 @@
+name = "Base"
+material = "Aluminum 6061-T6"
+rules = 2
+
+[values]
+long = "80 mm"
+deep = "40 mm"
+thick = "8 mm"
+apart = "60 mm"
+
+[[step]]
+name = "Plate"
+do = "extrude"
+on = "ground"
+by = "thick"
+shape = [{ rect = ["long", "deep"] }]
+
+[[step]]
+name = "Screw holes"
+do = "holes"
+on = "Plate.top"
+size = "M5"
+fit = "normal"
+depth = "through"
+at = [["0 mm - apart / 2", "0"], ["apart / 2", "0"]]

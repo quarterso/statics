@@ -25,6 +25,7 @@ pub enum Page {
     Lists,
     Paper,
     Stress,
+    Assembly,
 }
 
 pub struct Part {
@@ -49,6 +50,10 @@ pub struct Statics {
     pub wide: f32,
     pub part: Option<Part>,
     pub drawing: Option<crate::draw::Drawing>,
+    /// The assembly, the job that works it out, and the one that looks for parts in each other.
+    pub assembly: Option<crate::assemble::Assembling>,
+    pub fitting: Option<quarter_kit::work::Job>,
+    pub crossing: Option<quarter_kit::work::Job>,
     pub check: Option<crate::check::Checked>,
     /// The drawing of a part with its title block, and the job that makes its sheet.
     pub paper: Option<crate::drawing::Paper>,
@@ -240,7 +245,7 @@ pub struct Here {
 pub fn offered(id: &str, here: &Here) -> bool {
     match id {
         "file.compare" => here.page == Page::Part && here.file,
-        "edit.undo" | "edit.redo" => here.page == Page::Check && here.sheet || here.page == Page::Draw && here.drawing || here.page == Page::Paper && here.paper,
+        "edit.undo" | "edit.redo" => here.page == Page::Check && here.sheet || here.page == Page::Draw && here.drawing || here.page == Page::Paper && here.paper || here.page == Page::Assembly && here.view,
         "view.fit" => here.view || here.page == Page::Paper && here.paper,
         "view.cut" => here.view,
         "file.report" if here.page == Page::Stress => here.view,
@@ -260,9 +265,10 @@ pub fn first_dock(file: Option<PathBuf>) -> quarter_kit::dock::Dock {
 /// Commands, their words and their keys.
 pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("file.new", "Draw a new part", ""),
+    ("file.assembly", "New assembly", ""),
     ("file.open", "Open part…", "ctrl-o"),
     ("file.compare", "Compare with older version…", "ctrl-shift-o"),
-    ("file.save", "Save the part, its drawing or the calculation sheet", "ctrl-s"),
+    ("file.save", "Save the part, its drawing, the assembly or the calculation sheet", "ctrl-s"),
     ("file.report", "Save report…", "ctrl-e"),
     ("file.excel", "Export to Excel…", ""),
     ("file.copy-result", "Copy the result as text", "ctrl-shift-c"),
@@ -283,6 +289,7 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("view.check", "Check part", "ctrl-6"),
     ("view.paper", "Drawing", "ctrl-7"),
     ("view.stress", "Stress in a part", "ctrl-8"),
+    ("view.assembly", "Assembly", "ctrl-9"),
     ("view.fit", "Zoom to fit", "f"),
     ("view.cut", "Section view", "x"),
     ("look.corner", "Corner view", "1"),
@@ -316,6 +323,7 @@ impl Statics {
                 if w.is_window_active() {
                     quarter_kit::settings::reload(cx);
                     s.draw_wake(cx);
+                    s.asm_files(true, cx);
                     s.check_wake(cx);
                     s.part_wake(cx);
                     s.mass_files(true, cx);
@@ -332,7 +340,7 @@ impl Statics {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         quarter_kit::keep_focus(&focus, window, cx);
-        let mut s = Statics { focus, menu, theme, page: Page::Home, room: 1000., wide: 1360., part: None, drawing: None, check: None, paper: None, papering: None, stress: None, straining: None, sum: 0, picks: HashMap::new(), boxes: HashMap::new(), open_choice: None, stock: None, lists: None, lists_of: None, lists_shown: LISTS_STEP, comparing: None, bearings: None, bearings_of: None, bearings_told: String::new(), mass_told: String::new(), bearings_all: false, vn: None, vn_on: false, written: vec![], written_on: None, writing: None, clashing: None, recent, notice: None, group: 0, dock: first_dock(quarter_kit::settings::quarter_dir().map(|d| d.join("Statics").join("dock.json"))), mass_hidden: false,
+        let mut s = Statics { focus, menu, theme, page: Page::Home, room: 1000., wide: 1360., part: None, drawing: None, assembly: None, fitting: None, crossing: None, check: None, paper: None, papering: None, stress: None, straining: None, sum: 0, picks: HashMap::new(), boxes: HashMap::new(), open_choice: None, stock: None, lists: None, lists_of: None, lists_shown: LISTS_STEP, comparing: None, bearings: None, bearings_of: None, bearings_told: String::new(), mass_told: String::new(), bearings_all: false, vn: None, vn_on: false, written: vec![], written_on: None, writing: None, clashing: None, recent, notice: None, group: 0, dock: first_dock(quarter_kit::settings::quarter_dir().map(|d| d.join("Statics").join("dock.json"))), mass_hidden: false,
             // A test keeps nothing unless it says where.
             drafts: if cfg!(test) { Default::default() } else { quarter_kit::drafts::Keeper::new("Statics") }, _seen: seen };
         quarter_kit::drafts::follow(cx, |s| &mut s.drafts, Statics::unsaved_work);
@@ -368,6 +376,7 @@ impl Statics {
                 cx.background_executor().timer(inputs::EVERY).await;
                 let looked = this.update_in(cx, |s, _, cx| {
                     s.draw_files(false, cx);
+                    s.asm_files(false, cx);
                     s.check_files(false, cx);
                     s.part_files(false, cx);
                     s.mass_files(false, cx);
@@ -412,6 +421,9 @@ impl Statics {
             }
             if let Some(s) = &self.stress {
                 s.theme(&t, cx);
+            }
+            if let Some(a) = &self.assembly {
+                a.theme(&t, cx);
             }
             for w in &self.written {
                 w.area.update(cx, |a, _| a.theme = t.clone());
@@ -585,6 +597,9 @@ impl Statics {
         if ext == statics::sheet::ENDS {
             return self.open_check(&path, cx);
         }
+        if ext == quarter_model::doc::assembly::ENDS {
+            return self.asm_open(path, cx);
+        }
         if ext == statics::vn::ENDS {
             return self.open_vn(&path, cx);
         }
@@ -622,7 +637,7 @@ impl Statics {
             if self.written_open(&path, cx) {
                 return;
             }
-            return self.say(format!("{} is not a supported file type. Supported: Statics parts and calculation sheets, V-n files (.vn), the pages of Calculations, STEP, STL, 3MF and OBJ, and BOMs as CSV.", name_of(&path)), false, cx);
+            return self.say(format!("{} is not a supported file type. Supported: Statics parts, assemblies and calculation sheets, V-n files (.vn), the pages of Calculations, STEP, STL, 3MF and OBJ, and BOMs as CSV.", name_of(&path)), false, cx);
         }
         self.remember(&path);
         self.show(name_of(&path), Some(path.clone()), None, move || quarter_kit::disk::read_whole(&path, quarter_kit::disk::LARGEST_PART).map(|b| (b, None)), cx);
@@ -665,12 +680,16 @@ impl Statics {
         } else if let Some(p) = self.paper.as_mut().filter(|p| p.is_dirty()) {
             p.save_next = true;
         }
-        let page = self.written_unsaved(cx).filter(|_| !part && !sheet && !paper);
+        let assembly = self.assembly.as_ref().is_some_and(|a| a.dirty) && !part && !sheet && !paper;
+        if assembly {
+            self.asm_save(cx);
+        }
+        let page = self.written_unsaved(cx).filter(|_| !part && !sheet && !paper && !assembly);
         if let Some(kind) = page {
             (self.page, self.vn_on, self.written_on) = (Page::Sums, false, Some(kind));
             self.written_save(kind, cx);
         }
-        if !part && !sheet && !paper && page.is_none() {
+        if !part && !sheet && !paper && !assembly && page.is_none() {
             self.say("Nothing to save: no part or sheet has changes.", true, cx);
         }
         cx.notify();
@@ -681,7 +700,7 @@ impl Statics {
         // The drawing of a new part comes back only with its part, so that is kept too, also when nothing was changed on it.
         let drawn = self.paper.as_ref().is_some_and(|p| p.of_drawn() && p.is_dirty());
         let part = self.drawing.as_ref().filter(|d| d.dirty || drawn && d.path.is_none()).map(|d| Work { file: d.path.clone().unwrap_or_else(|| unfiled("part")), text: d.doc.write(), was: d.base.clone() });
-        part.into_iter().chain(self.check.as_ref().and_then(|k| k.work())).chain(self.paper_work()).chain(self.written_work(cx)).collect()
+        part.into_iter().chain(self.check.as_ref().and_then(|k| k.work())).chain(self.paper_work()).chain(self.assembly.as_ref().and_then(|a| a.work())).chain(self.written_work(cx)).collect()
     }
 
     /// At a start with no file: a new sheet or part that was never saved is opened again, and work in files is named.
@@ -690,6 +709,9 @@ impl Statics {
         let pages = self.written_left(cx);
         if !pages.is_empty() {
             lost.push(format!("What you had not saved is back on the Calculations page: {}.", pages.join(", ")));
+        }
+        if self.asm_left(cx) {
+            lost.push("What you had not saved is back on the Assembly page.".into());
         }
         let sheet = self.bring_back_new_sheet(&mut lost, cx);
         if let Some(d) = self.drafts.find(&unfiled("part"), "") {
@@ -846,6 +868,9 @@ impl Statics {
         if self.check.as_ref().is_some_and(|k| k.is_dirty()) {
             return Some("this sheet".into());
         }
+        if self.assembly.as_ref().is_some_and(|a| a.dirty) {
+            return Some("this assembly".into());
+        }
         self.written_unsaved(cx).map(|_| "this calculation".to_string())
     }
 
@@ -862,6 +887,8 @@ impl Statics {
         } else if self.check.as_ref().is_some_and(|k| k.is_dirty()) {
             self.page = Page::Check;
             self.check_save(cx);
+        } else if self.assembly.as_ref().is_some_and(|a| a.dirty) {
+            self.asm_save(cx);
         } else {
             self.say("Nothing has changed since the last save.", true, cx);
         }
@@ -1148,6 +1175,7 @@ impl Statics {
             Page::Draw => self.drawing.as_ref().map(|d| d.view.clone()),
             Page::Check => self.check.as_ref().and_then(|k| k.look()).map(|p| p.read(cx).view.clone()),
             Page::Stress => self.stress.as_ref().map(|s| s.view.clone()),
+            Page::Assembly => self.assembly.as_ref().map(|a| a.view.clone()),
             _ => None,
         };
         match (id, view) {
@@ -1173,6 +1201,11 @@ impl Statics {
                 }
             }
             ("file.save", _) if self.page == Page::Stress && self.stress.is_some() => self.stress_save(false, cx),
+            ("file.save", _) if self.page == Page::Assembly && self.assembly.is_some() => self.asm_save(cx),
+            ("file.step", _) if self.page == Page::Assembly && self.assembly.is_some() => self.asm_export("step", cx),
+            ("file.assembly", _) => self.asm_new(cx),
+            ("view.assembly", _) => self.go_to(Page::Assembly, cx),
+            ("edit.undo" | "edit.redo", _) if self.page == Page::Assembly && self.assembly.is_some() => self.asm_undo(id == "edit.undo", cx),
             ("file.save", _) => self.save_unsaved(cx),
             ("file.drawing", _) if self.page == Page::Part && self.part_step().is_some() => {
                 let step = self.part_step();
@@ -1194,7 +1227,7 @@ impl Statics {
                 }
             }
             ("file.step" | "file.stl", _) if self.page == Page::Draw && self.drawing.is_some() => self.draw_save(if id == "file.step" { "step" } else { "stl" }, cx),
-            ("file.step" | "file.stl", _) => self.say("Export works on the Draw page, for a part that was drawn in Statics. Open or draw one there first.", false, cx),
+            ("file.step" | "file.stl", _) => self.say("Export works on the Draw page, for a part that was drawn in Statics, and on the Assembly page. Open or draw one there first.", false, cx),
             ("file.new", _) => self.leave(cx, |s, cx| s.draw_new(cx)),
             ("file.report" | "file.excel", _) if self.page == Page::Check && self.check.is_some() => self.check_report(if id == "file.report" { As::Page } else { As::Excel }, cx),
             ("file.copy-result", _) if self.page == Page::Check && self.check.is_some() => self.check_report(As::Text, cx),
@@ -1205,7 +1238,7 @@ impl Statics {
             ("edit.undo" | "edit.redo", _) if self.page == Page::Check && self.check.is_some() => self.check_undo(id == "edit.undo", cx),
             ("edit.undo", _) if self.page == Page::Draw && self.drawing.is_some() => self.draw_undo(true, cx),
             ("edit.redo", _) if self.page == Page::Draw && self.drawing.is_some() => self.draw_undo(false, cx),
-            ("edit.undo" | "edit.redo", _) => self.say("Undo and Redo work on a part on the Draw page, on a drawing and on a sheet on the Check page. Nothing is open to change here.", true, cx),
+            ("edit.undo" | "edit.redo", _) => self.say("Undo and Redo work on a part on the Draw page, on an assembly, on a drawing and on a sheet on the Check page. Nothing is open to change here.", true, cx),
             ("view.check", _) => self.tab(Page::Check, cx),
             ("view.sums", _) => self.go_to(Page::Sums, cx),
             ("view.stock", _) => self.open_stock(cx),
@@ -1220,7 +1253,7 @@ impl Statics {
             ("app.settings", _) => self.settings("look", cx),
             ("help.about", _) => self.settings("about", cx),
             // The menu has these only with a part in front. Their keys work on every page, and there may be nothing to turn.
-            (look, None) if matches!(look, "view.fit" | "view.cut") || look.starts_with("look.") => self.say("No 3D part is on this page. Open one on the Inspect or Draw page first.", true, cx),
+            (look, None) if matches!(look, "view.fit" | "view.cut") || look.starts_with("look.") => self.say("No 3D part is on this page. Open one on the Inspect, Draw or Assembly page first.", true, cx),
             _ => {}
         }
         cx.notify();
@@ -1242,7 +1275,7 @@ impl Statics {
                         .child(pair("Made by", "Quarter".into()))
                         .children(quarter_kit::settings::company(t))
                         .child(pair("Version", env!("CARGO_PKG_VERSION").to_string()))
-                        .child(pair("Files", "Parts drawn in Statics (.part), their drawings (.title, .callouts; saved as PDF, DXF and SVG), calculation sheets (.check), V-n diagrams (.vn), STEP (.step, .stp), STL, 3MF, OBJ, and BOMs (.csv)".into()))
+                        .child(pair("Files", "Parts drawn in Statics (.part), assemblies (.assy), their drawings (.title, .callouts; saved as PDF, DXF and SVG), calculation sheets (.check), V-n diagrams (.vn), STEP (.step, .stp), STL, 3MF, OBJ, and BOMs (.csv)".into()))
                         .child(pair("Drawn with", format!("solidcore by the SolidCraft project, from NVIDIA's SMLib (Apache-2.0), Spade (MIT, Apache-2.0), {}", quarter_kit::settings::drawn_with())))
                         .into_any_element()
                 }),
@@ -1277,7 +1310,7 @@ mod silent_tests {
     fn a_command_with_nothing_to_work_on_says_why(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| quarter_kit::settings::init("Statics", &[], cx));
         let (s, cx) = cx.add_window_view(|window, cx| Statics::new(None, window, cx));
-        for page in [Page::Home, Page::Part, Page::Draw, Page::Check, Page::Sums, Page::Lists, Page::Paper, Page::Stress] {
+        for page in [Page::Home, Page::Part, Page::Draw, Page::Check, Page::Sums, Page::Lists, Page::Paper, Page::Stress, Page::Assembly] {
             for id in ["file.compare", "file.save", "file.report", "file.excel", "file.copy-result", "file.step", "file.stl", "file.drawing", "file.pdf", "file.dxf", "file.svg", "edit.undo", "edit.redo", "view.fit", "view.cut", "look.front"] {
                 s.update_in(cx, |s, w, cx| {
                     (s.page, s.notice) = (page, None);

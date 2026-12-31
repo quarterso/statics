@@ -86,6 +86,7 @@ impl Statics {
                         Err(e) => s.say(format!("Could not be displayed: {e}"), false, cx),
                     }
                 }))))
+                .child(button(t, "stock-assembly", "Add to assembly", Some("layers"), Kind::Quiet, cx.listener(move |s, _, _, cx| s.asm_add_stock(p, cx))).debug_selector(|| "stock-assembly".into()))
                 .child(button(t, "stock-name", "Copy name", Some("copy"), Kind::Quiet, cx.listener(move |s, _, _, cx| {
                     cx.write_to_clipboard(gpui::ClipboardItem::new_string(p.name()));
                     s.say("Copied as a BOM line.", true, cx);

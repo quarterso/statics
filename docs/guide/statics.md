@@ -358,6 +358,21 @@ What it says, and when it says nothing:
 - When no sound mesh can be made, there is no result, and the reason is told.
 - Not in the numbers: what a screw head and its preload do, contact between parts, yielding, large movement, buckling, and fatigue.
 
+## Put parts together
+**Assembly** (`Ctrl+9`) holds parts that you drew, STEP files and standard parts. To see one first, press **Try the shaft support** on the empty page. **Add part…** takes a file, and **Standard part** goes to the shelf, where **Add to assembly** brings a screw, a nut, a washer or a bearing. The first part is fixed. The others are mated to it.
+
+A mate is two clicks. Choose its kind, click a face of the part that moves, then the face it goes on:
+- **Against**: two flat faces look at each other, with a distance between them if you type one.
+- **Flush**: two flat faces look the same way. A distance puts the first one further out.
+- **Concentric**: two round faces have one axis, as a screw in its hole.
+- **Angle**: the ways that two faces look have this angle between them.
+
+Under each part stands what it can still do, such as "can turn around z". A screw in its hole goes on turning, and nothing is wrong with that. A mate that cannot hold together with the ones above it is named, and the others hold. **Turn over** makes against into flush, or turns a part around on its axis. **Open part** opens the part in Draw: when it is saved, the assembly follows.
+
+At the right are the parts list, the mass and the balance point. The mass is given only when every part has one. For a STEP file without a density, choose what it is made of. **Check for clashes** looks whether two parts are in each other. **Export STEP…** writes the assembly as one file, each part in it once. Open that file on Inspect or make a drawing from it. **Save parts list…** writes a CSV that **Compare BOMs** reads.
+
+An assembly is a text file (`.assy`) that names its parts from its own folder, so keep them together. There are no assemblies inside assemblies yet, no tangent mate, no dragging of a part, and no drawing with balloons.
+
 ## Inspect a part
 **Open a part** reads STEP (`.step`, `.stp`), STL, 3MF and OBJ, including assemblies.
 
@@ -390,6 +405,7 @@ Select two CSV files from any CAD or PLM program. Both need a part number column
 statics-part arm.part
 statics-part arm.part arm.step arm.stl
 statics-part arm.part --json
+statics-part support.assy support.step parts.csv
 ```
 It makes a drawn part without a window and ends with 1 when a step did not work. So an agent can change a part and see at once whether it still can be made.
 
@@ -568,7 +584,7 @@ Files and commands with the words of earlier versions still work: `pull`, `turn`
 | Ctrl+Shift+O | Compare with older version… |
 | Ctrl+Alt+S | Versions of this project… |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
-| Ctrl+1 to Ctrl+8 | Inspect part, Draw a part, Calculations, Standard parts, Compare BOMs, Check part, Drawing, Stress |
+| Ctrl+1 to Ctrl+9 | Inspect part, Draw a part, Calculations, Standard parts, Compare BOMs, Check part, Drawing, Stress, Assembly |
 | Up, Down | On the Drawing page: the next face, hole or round |
 | 1 to 7 | Corner, front, right, top, back, left, bottom view |
 | F | Zoom to fit |

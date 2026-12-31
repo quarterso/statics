@@ -14,15 +14,16 @@ const SAVE_FIRST: &str = "Save the part first, then press Check part to make its
 
 /// The pages after the start, on the rail: which, its id, its sign, its name. The names are the bar's. Every sign is
 /// a different shape, and all of them are always there, so the rail does not move when a part opens.
-pub const PAGES: [(Page, &str, &str, &str); 8] = [
+pub const PAGES: [(Page, &str, &str, &str); 9] = [
     (Page::Part, "tab-parts", "rotate-3d", bar::PAGES[0]),
     (Page::Draw, "tab-draw", "box", bar::PAGES[1]),
-    (Page::Check, "tab-check", "file-text", bar::PAGES[2]),
-    (Page::Sums, "tab-sums", "equal", bar::PAGES[3]),
-    (Page::Stock, "tab-stock", "grid-3x3", bar::PAGES[4]),
-    (Page::Lists, "tab-lists", "list-todo", bar::PAGES[5]),
-    (Page::Paper, "tab-paper", "ruler", bar::PAGES[6]),
-    (Page::Stress, "tab-stress", "weight", bar::PAGES[7]),
+    (Page::Assembly, "tab-assembly", "layers", bar::PAGES[2]),
+    (Page::Check, "tab-check", "file-text", bar::PAGES[3]),
+    (Page::Sums, "tab-sums", "equal", bar::PAGES[4]),
+    (Page::Stock, "tab-stock", "grid-3x3", bar::PAGES[5]),
+    (Page::Lists, "tab-lists", "list-todo", bar::PAGES[6]),
+    (Page::Paper, "tab-paper", "ruler", bar::PAGES[7]),
+    (Page::Stress, "tab-stress", "weight", bar::PAGES[8]),
 ];
 
 /// Three buttons of the bar, which has to know how wide they are.
@@ -61,6 +62,7 @@ impl Statics {
         let title = match (&self.part, self.page) {
             (Some(p), Page::Part) => p.title.clone(),
             (_, Page::Draw) if self.drawing.is_some() => self.drawing.as_ref().map(|d| d.doc.name.clone()).unwrap_or_default(),
+            (_, Page::Assembly) if self.assembly.is_some() => self.assembly.as_ref().map(|a| a.doc.name.clone()).unwrap_or_default(),
             _ => "Statics".into(),
         };
         // The pages are on the rail, so the bar has all its room for its tools.
@@ -93,6 +95,7 @@ impl Statics {
             Page::Draw => self.drawing.is_some(),
             Page::Check => self.check.as_ref().is_some_and(|k| k.look().is_some()),
             Page::Stress => self.stress.is_some(),
+            Page::Assembly => self.assembly.is_some(),
             _ => false,
         };
         crate::state::Here { page: self.page, sheet: self.check.is_some(), drawing: self.drawing.is_some(), paper: self.paper.is_some(), view, file }
@@ -159,6 +162,7 @@ impl Statics {
             Page::Part => self.part_wake(cx),
             Page::Sums if self.vn_on => self.vn_wake(cx),
             Page::Lists => self.lists_wake(cx),
+            Page::Assembly => self.asm_files(true, cx),
             _ => {}
         }
         cx.notify();
@@ -173,6 +177,7 @@ impl Statics {
             Page::Draw => self.drawing.as_ref().map(|d| d.doc.name.clone()),
             Page::Paper => self.paper_part().map(|p| p.display().to_string()),
             Page::Stress => self.stress.as_ref().map(|s| s.title.clone()),
+            Page::Assembly => self.assembly.as_ref().map(|a| a.path.as_ref().map_or_else(|| a.doc.name.clone(), |p| p.display().to_string())),
             _ => None,
         };
         status::status_bar(t, [div().flex_none().child(page).into_any_element()], file.map(|f| div().flex_none().max_w(px(600.)).truncate().child(f).into_any_element()))
@@ -220,6 +225,7 @@ impl Statics {
             .when(group == 0, |d| d.child(grid(vec![
                 self.tile("s-arm".into(), "Arm, two versions".into(), "The arm of a small drone got longer. See where, and the new mass.".into(), "columns-2").on_click(cx.listener(|s, _, _, cx| s.sample("arm", cx))),
                 self.tile("s-stands".into(), "Assembly".into(), "Two stands from a STEP file. Explode it, hide parts, section it.".into(), "layers").on_click(cx.listener(|s, _, _, cx| s.sample("stands", cx))),
+                self.tile("s-support".into(), "Shaft support, with mates".into(), "Five parts, made up: a base, a block, a shaft and two screws. Change a mate or a part and the rest follows. Its parts list, its mass and one STEP file.".into(), "layers").on_click(cx.listener(|s, _, _, cx| s.asm_sample(cx))),
                 self.tile("s-boxes".into(), "Mass of an assembly".into(), "Two boxes, made up: one with its steel in the file, one from a densities list. The total, its center and its inertia.".into(), "layers").on_click(cx.listener(|s, _, _, cx| s.sample("boxes", cx))),
                 self.tile("s-bracket".into(), "Bracket".into(), "A drilled hole, rounded corners and a ball. Click its faces to measure them.".into(), "ruler").on_click(cx.listener(|s, _, _, cx| s.sample("bracket", cx))),]))
             )
@@ -373,6 +379,7 @@ impl Render for Statics {
             (Page::Lists, _) => self.lists_page(cx).into_any_element(),
             (Page::Paper, _) => self.paper_page(cx).into_any_element(),
             (Page::Stress, _) => self.stress_page(cx).into_any_element(),
+            (Page::Assembly, _) => self.asm_page(cx).into_any_element(),
             _ => self.first_page(window, cx).into_any_element(),
         };
         // One window: the white bar, one rail at the left, the side panel of parts when it is open, the page, and the quiet
@@ -402,6 +409,7 @@ impl Render for Statics {
 fn kind_of(f: &std::path::Path) -> (&'static str, String) {
     match f.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default().as_str() {
         "part" => ("box", "Drawn part".into()),
+        "assy" => ("layers", "Assembly".into()),
         "check" => ("file-text", "Calculation sheet".into()),
         "vn" => ("equal", "V-n diagram".into()),
         "csv" | "tsv" => ("list-todo", "BOM".into()),
@@ -470,7 +478,8 @@ mod tests {
 
     use crate::state::{PARTS, first_dock};
 
-    const SOURCES: [(&str, &str); 11] = [
+    const SOURCES: [(&str, &str); 12] = [
+        ("assemble.rs", include_str!("assemble.rs")),
         ("view.rs", include_str!("view.rs")),
         ("check.rs", include_str!("check.rs")),
         ("draw.rs", include_str!("draw.rs")),

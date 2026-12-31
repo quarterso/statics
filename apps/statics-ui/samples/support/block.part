@@ -1,0 +1,34 @@
+name = "Block"
+material = "Aluminum 6061-T6"
+rules = 2
+
+[values]
+long = "80 mm"
+deep = "30 mm"
+high = "40 mm"
+apart = "60 mm"
+axis = "22 mm"
+bore = "20.5 mm"
+
+[[step]]
+name = "Body"
+do = "extrude"
+on = "ground"
+by = "high"
+shape = [{ rect = ["long", "deep"] }]
+
+[[step]]
+name = "Bore"
+do = "cut"
+on = "front"
+through = true
+both = true
+shape = [{ circle = "bore", at = ["0", "axis"] }]
+
+[[step]]
+name = "Insert holes"
+do = "holes"
+on = "Body.bottom"
+size = "5.5 mm"
+depth = "12 mm"
+at = [["apart / 2", "0"], ["0 mm - apart / 2", "0"]]

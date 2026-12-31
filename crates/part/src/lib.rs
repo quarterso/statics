@@ -18,7 +18,9 @@
 //!
 //! Instead of a `shape`, a step can have a [`sketch`]: points, lines and rules between them.
 
+pub mod assembly;
 pub mod family;
+pub mod mates;
 pub mod outline;
 pub mod pen;
 pub mod sketch;
