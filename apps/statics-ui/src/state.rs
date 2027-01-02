@@ -377,6 +377,7 @@ impl Statics {
                 let looked = this.update_in(cx, |s, _, cx| {
                     s.draw_files(false, cx);
                     s.asm_files(false, cx);
+                    s.stress_files(cx);
                     s.check_files(false, cx);
                     s.part_files(false, cx);
                     s.mass_files(false, cx);
@@ -836,7 +837,7 @@ impl Statics {
         p.behind = Behind::of([&path]);
         p.page.update(cx, |page, cx| page.load(name.clone(), move || quarter_kit::disk::read_whole(&path, quarter_kit::disk::LARGEST_PART).map(|b| (b, None)), cx));
         if let Some(m) = &mut p.mass {
-            (m.once, m.waiting) = (None, false);
+            (m.once, m.waiting, m.clash) = (None, false, None);
         }
         self.mass_run(cx);
         if front && !now {
@@ -951,7 +952,8 @@ impl Statics {
         let beside = mass.as_ref().is_some_and(|m| m.assembly);
         page.update(cx, |p, _| p.mass_beside = beside);
         self.part = Some(Part { title, path, older, page, mass, behind });
-        (self.page, self.notice) = (Page::Part, None);
+        // A clash check that still runs is of the file before.
+        (self.page, self.notice, self.clashing) = (Page::Part, None, None);
         self.mass_run(cx);
         cx.notify();
     }

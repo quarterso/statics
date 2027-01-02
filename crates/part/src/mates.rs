@@ -155,13 +155,14 @@ fn rows(j: &Joint, poses: &[Pose], size: f64) -> Vec<Row> {
     let w = sub(add(pb.at, rb), add(pa.at, ra));
     let unit = |k: usize| { let mut u = [0.; 3]; u[k] = 1.; u };
     let none = [0.; 3];
+    // The two look at each other for 1, and the same way for -1.
+    let lined = |s: f64| (0..3).map(|k| {
+        let u = unit(k);
+        Row { off: size * (nb[k] + s * na[k]), a: six(none, mul(cross(na, u), s * size), size), b: six(none, mul(cross(nb, u), size), size) }
+    }).collect::<Vec<Row>>();
     match j.how {
         How::Against | How::Flush => {
-            let s = if j.how == How::Against { 1. } else { -1. };
-            let mut out: Vec<Row> = (0..3).map(|k| {
-                let u = unit(k);
-                Row { off: size * (nb[k] + s * na[k]), a: six(none, mul(cross(na, u), s * size), size), b: six(none, mul(cross(nb, u), size), size) }
-            }).collect();
+            let mut out = lined(if j.how == How::Against { 1. } else { -1. });
             out.push(Row { off: dot(na, w) - j.by, a: six(mul(na, -1.), sub(cross(na, w), cross(ra, na)), size), b: six(na, cross(rb, na), size) });
             out
         }
@@ -179,6 +180,9 @@ fn rows(j: &Joint, poses: &[Pose], size: f64) -> Vec<Row> {
             }));
             out
         }
+        // No angle, or a half turn, holds the way in both directions and not in one.
+        How::Angle if j.by.abs() < 1e-9 => lined(-1.),
+        How::Angle if (j.by - 180.).abs() < 1e-9 => lined(1.),
         How::Angle => {
             let c = cross(na, nb);
             let (s, k) = (len(c), dot(na, nb));
@@ -544,6 +548,27 @@ mod tests {
         let s = solve(&start, &[true, false], &[pin, end, open(30.)], 100., None);
         assert_eq!((s.met.clone(), s.total), (vec![true; 3], 0));
         near(s.poses[1].put([100., 0., 0.]), [100. * 0.75f64.sqrt(), 0., 50.]);
+    }
+
+    /// Faces that look the same way, or against each other, leave a free block its three slides and the turn around that way.
+    /// So a hinge with no angle is shut, whichever way its axis lies.
+    #[test]
+    fn an_angle_of_nothing_or_of_half_a_turn_takes_two_turns_away() {
+        let start = [Pose::STILL, Pose::new([5., 6., 7.], [20., 10., 0.])];
+        let turned = |by| joint(How::Angle, flat([0.; 3], Z), flat([0.; 3], Z), by);
+        for (by, way) in [(0., Z), (180., not(Z))] {
+            let s = solve(&start, &[true, false], &[turned(by)], 100., None);
+            assert_eq!((s.met.clone(), s.total), (vec![true], 4), "{by}");
+            near(s.poses[1].way(Z), way);
+        }
+        let start = [Pose::STILL, Pose::new([0., 0., 1.], [-10., 0., 0.])];
+        let pin = joint(How::Concentric, axis([0.; 3], X), axis([0.; 3], X), 0.);
+        let end = joint(How::Flush, flat([20., 0., 0.], X), flat([20., 0., 0.], X), 0.);
+        for (by, way) in [(0., Z), (180., not(Z))] {
+            let s = solve(&start, &[true, false], &[pin, end, turned(by)], 100., None);
+            assert_eq!((s.met.clone(), s.total), (vec![true; 3], 0), "{by}");
+            near(s.poses[1].way(Z), way);
+        }
     }
 
     /// A chain: a block on the plate and a cap on the block. The part that was mated last moves, and the block stays.

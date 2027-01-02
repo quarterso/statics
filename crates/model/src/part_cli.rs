@@ -99,7 +99,7 @@ fn family(doc: &Doc, table: &str, folder: &std::path::Path, json: bool) -> u8 {
 
 /// An assembly: its mates are solved, and what came out is told and written. 0 when every part was read and every mate holds.
 fn assembly(from: &str, to: &[&String], json: bool, sized: bool) -> u8 {
-    use crate::assembly::{Shelf, csv, rows, stand, step, weight};
+    use crate::assembly::{Shelf, csv, part_at, rows, stand, step, weight};
     if sized {
         eprintln!("--layout, --sizes and --to are for one part, not for an assembly.");
         return 2;
@@ -116,6 +116,10 @@ fn assembly(from: &str, to: &[&String], json: bool, sized: bool) -> u8 {
         }
     };
     let folder = std::path::Path::new(from).parent().unwrap_or(std::path::Path::new("")).to_path_buf();
+    if let Some((f, p)) = to.iter().find_map(|f| Some((f, part_at(&doc, &folder, std::path::Path::new(f.as_str()))?))) {
+        eprintln!("{f}: nothing was written, since this is the file of a part of the assembly, {p}. Give another name.");
+        return 2;
+    }
     let mut shelf = Shelf::default();
     shelf.fill(&doc, &|f| std::fs::read(folder.join(f)).map_err(|e| e.to_string()));
     let s = stand(&mut doc, &shelf, None);

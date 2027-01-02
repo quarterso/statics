@@ -161,6 +161,30 @@ fn a_step_file_stands_in_an_assembly_too() {
     assert!((weight(&doc, &shelf).total.unwrap() - 554.477).abs() < 0.05);
 }
 
+/// `statics-part FILE.assy OUT.step` with the name of one of its own parts as OUT writes nothing at all. Over another file it
+/// writes as before.
+#[test]
+fn an_assembly_is_not_written_over_one_of_its_parts() {
+    let dir = std::env::temp_dir().join(format!("statics-own-part-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let base = Doc::read(&std::fs::read_to_string(folder().join("base.part")).unwrap()).unwrap();
+    let file = Engine::default().build(base, true).1.step_file.unwrap();
+    std::fs::write(dir.join("base.step"), &file).unwrap();
+    std::fs::write(dir.join("one.assy"), "name = \"One\"\n[[part]]\nname = \"Base\"\nfile = \"base.step\"\nfixed = true\n").unwrap();
+    std::fs::write(dir.join("whole.step"), "old").unwrap();
+    let run = |out: &[PathBuf]| std::process::Command::new(env!("CARGO_BIN_EXE_statics-part")).arg(dir.join("one.assy")).args(out).output().unwrap();
+    let o = run(&[dir.join("list.csv"), dir.join(".").join("base.step")]);
+    let told = String::from_utf8(o.stderr).unwrap();
+    assert!(o.status.code() == Some(2) && told.contains("the file of a part of the assembly, base.step"), "{told}");
+    assert_eq!(std::fs::read_to_string(dir.join("base.step")).unwrap(), file);
+    assert!(!dir.join("list.csv").exists(), "nothing was written before it was seen");
+    let o = run(&[dir.join("whole.step")]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(std::fs::read_to_string(dir.join("whole.step")).unwrap().starts_with("ISO-10303-21"));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn what_cannot_be_is_said() {
     let (mut doc, shelf, _) = thrown();

@@ -618,4 +618,23 @@ mod tests {
             assert!(csv.starts_with("level,part,quantity") && csv.lines().any(|l| l.starts_with("1,A,1,1,0.785")) && csv.lines().any(|l| l.starts_with("1,B,1,1,0.1728")), "{csv}");
         });
     }
+
+    /// The file was saved again: what the clash check found in the one before goes with it.
+    #[gpui::test]
+    fn a_clash_result_goes_when_its_file_changes(cx: &mut gpui::TestAppContext) {
+        let dir = std::env::temp_dir().join(format!("statics-mass-clash-{}", std::process::id()));
+        let (step, text) = two_unweighed(&dir);
+        let (s, cx) = window(cx);
+        s.update(cx, |s, cx| s.open(step.clone(), cx));
+        cx.run_until_parked();
+        s.update(cx, |s, cx| s.mass_clash(cx));
+        cx.run_until_parked();
+        let none = |s: &Statics| s.part.as_ref().unwrap().mass.as_ref().unwrap().clash.is_none();
+        assert!(!s.read_with(cx, |s, _| none(s)));
+        std::fs::write(&step, format!("{text}\n")).unwrap();
+        s.update(cx, |s, cx| s.part_files(true, cx));
+        cx.run_until_parked();
+        assert!(s.read_with(cx, |s, _| none(s)), "the answer is of the file before");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

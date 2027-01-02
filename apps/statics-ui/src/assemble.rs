@@ -14,7 +14,7 @@ use quarter_kit::input::{Input, InputEvent};
 use quarter_kit::solid::{Over, SolidEvent, SolidView};
 use quarter_kit::work::{self, Signal};
 use quarter_kit::{Kind, button, c, icon_button, palette, scale, small_title};
-use quarter_model::assembly::{Shelf, Stand, beside, csv, fits, moved, rows, stand, step, weight};
+use quarter_model::assembly::{Shelf, Stand, beside, csv, fits, moved, part_at, rows, stand, step, weight};
 use quarter_model::doc::assembly::{Assembly, ENDS, HOWS, How, Mate, Part, Spot};
 use quarter_model::doc::mates::Pose;
 use quarter_solid::{Layer, Shape};
@@ -40,8 +40,9 @@ type Lines = Vec<(Option<Say>, String)>;
 pub struct Assembling {
     pub path: Option<PathBuf>,
     pub doc: Assembly,
-    undo: Vec<Assembly>,
-    redo: Vec<Assembly>,
+    /// Each with its parts that had no name and no place yet, so that they get them when it comes back.
+    undo: Vec<(Assembly, Vec<String>)>,
+    redo: Vec<(Assembly, Vec<String>)>,
     pub dirty: bool,
     /// The assembly as it was opened or saved last, as a file holds it.
     base: String,
@@ -54,6 +55,8 @@ pub struct Assembling {
     inline: HashMap<String, Vec<u8>>,
     pub shelf: Shelf,
     pub stand: Stand,
+    /// Whether `stand` is of the assembly and its parts as they are now.
+    solved: bool,
     /// Each part where it stands.
     looks: Vec<Option<Arc<Shape>>>,
     pub view: Entity<SolidView>,
@@ -250,7 +253,7 @@ impl Statics {
         if let Some(p) = &path && let Some(found) = self.drafts.find(p, &base) {
             match Assembly::read(&found.text) {
                 Ok(d) => {
-                    undo.push(std::mem::replace(&mut doc, d));
+                    undo.push((std::mem::replace(&mut doc, d), vec![]));
                     if found.moved_on {
                         watch.behind();
                     }
@@ -261,8 +264,9 @@ impl Statics {
         }
         let behind = Behind::of(path.iter());
         let dirty = !undo.is_empty();
-        self.assembly = Some(Assembling { path, doc, undo, redo: vec![], dirty, base, watch, behind, parts: Behind::default(), watched: vec![], inline, shelf: Shelf::default(), stand: Stand::default(), looks: vec![], view, at: None, mate: None, tool: None, pick: None, boxes: vec![], fresh: vec![], last: None, hidden: BTreeSet::new(), apart: false, clash: None });
-        (self.page, self.notice) = (Page::Assembly, None);
+        self.assembly = Some(Assembling { path, doc, undo, redo: vec![], dirty, base, watch, behind, parts: Behind::default(), watched: vec![], inline, shelf: Shelf::default(), stand: Stand::default(), solved: false, looks: vec![], view, at: None, mate: None, tool: None, pick: None, boxes: vec![], fresh: vec![], last: None, hidden: BTreeSet::new(), apart: false, clash: None });
+        // A check that still runs is of the assembly before, which may say the same and have other parts.
+        (self.page, self.notice, self.crossing) = (Page::Assembly, None, None);
         if let Some((told, good)) = back {
             self.say(told, good, cx);
         }
@@ -314,6 +318,7 @@ impl Statics {
     /// Reads the parts that are not read yet and solves the mates. A newer wish takes the place of one that runs.
     pub fn asm_work(&mut self, cx: &mut Context<Self>) {
         let Some(a) = &mut self.assembly else { return };
+        a.solved = false;
         let folder = a.folder();
         // What lies on the disk is watched. When other files come in, the ones before are looked at once more first.
         let mut files: Vec<PathBuf> = a.doc.parts.iter().filter(|p| !a.inline.contains_key(&p.file)).filter_map(|p| place_of(&p.file, folder.as_deref())).collect();
@@ -321,6 +326,7 @@ impl Statics {
         files.dedup();
         if files != a.watched {
             if a.parts.look(true) != Next::Same {
+                (a.clash, self.crossing) = (None, None);
                 a.forget_disk();
             }
             a.parts = Behind::of(&files);
@@ -357,7 +363,9 @@ impl Statics {
             (doc, shelf, stand, looks, called, refused)
         }, |s, (doc, shelf, stand, looks, called, refused), cx| {
             let Some(a) = &mut s.assembly else { return };
-            (a.doc, a.shelf, a.stand, a.looks, a.fresh, a.last) = (doc, shelf, stand, looks, vec![], None);
+            // A new part has its name and its place only now, and no file has them.
+            a.dirty |= !a.fresh.is_empty();
+            (a.doc, a.shelf, a.stand, a.solved, a.looks, a.fresh, a.last) = (doc, shelf, stand, true, looks, vec![], None);
             if let Some(n) = called {
                 (a.at, a.mate) = (a.doc.parts.iter().position(|p| p.name == n), None);
             }
@@ -372,15 +380,32 @@ impl Statics {
         cx.notify();
     }
 
-    /// Looks at the files behind the assembly. One that changed is read again as soon as nobody is writing it.
-    pub fn asm_files(&mut self, now: bool, cx: &mut Context<Self>) {
-        let front = self.page == Page::Assembly;
-        let Some(a) = &mut self.assembly else { return };
-        if a.parts.look(now) == Next::Read {
-            (a.parts, a.clash) = (Behind::of(&a.watched), None);
+    /// How the parts stand is not known now: it was never worked out, or takes long enough to say so, or was stopped.
+    fn asm_waits(&self, a: &Assembling) -> bool {
+        !a.solved && (a.stand.poses.is_empty() || self.fitting.as_ref().is_none_or(|j| j.words().is_some()))
+    }
+
+    /// Looks at the files of the parts, and reads them again when one changed. True when one did.
+    fn asm_parts(&mut self, now: bool, cx: &mut Context<Self>) -> bool {
+        let Some(a) = &mut self.assembly else { return false };
+        let next = a.parts.look(now);
+        if next != Next::Same {
+            // What a clash check found, or is about to find, is of the parts as they were.
+            (a.clash, self.crossing) = (None, None);
+            cx.notify();
+        }
+        if next == Next::Read {
+            a.parts = Behind::of(&a.watched);
             a.forget_disk();
             self.asm_work(cx);
         }
+        next != Next::Same
+    }
+
+    /// Looks at the files behind the assembly. One that changed is read again as soon as nobody is writing it.
+    pub fn asm_files(&mut self, now: bool, cx: &mut Context<Self>) {
+        let front = self.page == Page::Assembly;
+        self.asm_parts(now, cx);
         let Some(a) = &mut self.assembly else { return };
         let Some(path) = a.path.clone() else { return };
         if a.behind.look(now) != Next::Read {
@@ -410,9 +435,9 @@ impl Statics {
 
     pub fn asm_change(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Assembling)) {
         let Some(a) = &mut self.assembly else { return };
-        let was = a.doc.clone();
+        let was = (a.doc.clone(), a.fresh.clone());
         f(a);
-        if a.doc == was {
+        if a.doc == was.0 {
             return cx.notify();
         }
         a.undo.push(was);
@@ -426,13 +451,12 @@ impl Statics {
 
     pub fn asm_undo(&mut self, back: bool, cx: &mut Context<Self>) {
         let Some(a) = &mut self.assembly else { return };
-        let Some(doc) = (if back { a.undo.pop() } else { a.redo.pop() }) else {
+        let Some((doc, fresh)) = (if back { a.undo.pop() } else { a.redo.pop() }) else {
             return self.say(if back { "Nothing to undo on this assembly." } else { "Nothing to redo on this assembly." }, true, cx);
         };
-        let now = std::mem::replace(&mut a.doc, doc);
+        let now = (std::mem::replace(&mut a.doc, doc), std::mem::replace(&mut a.fresh, fresh));
         if back { a.redo.push(now) } else { a.undo.push(now) }
         (a.dirty, a.clash, a.at, a.mate, a.pick, a.last) = (true, None, None, None, None, None);
-        a.fresh.clear();
         self.asm_work(cx);
     }
 
@@ -698,6 +722,9 @@ impl Statics {
     /// Writes the assembly, and beside it the parts that are in no file yet.
     pub fn asm_save_to(&mut self, path: &Path, cx: &mut Context<Self>) {
         let Some(a) = &mut self.assembly else { return };
+        if self.fitting.is_some() && !a.fresh.is_empty() {
+            return self.say("Not saved: a part is still being added, try again in a moment.", false, cx);
+        }
         if !a.watch.may_write(path) {
             return self.say(quarter_kit::disk::CHANGED, false, cx);
         }
@@ -736,7 +763,8 @@ impl Statics {
         }
         a.watch.set(Some(path));
         let before = a.path.replace(path.to_path_buf());
-        (a.base, a.dirty, a.behind) = (text, false, Behind::of([path]));
+        // A new part whose adding was stopped gets its name and its place after this, and they are to be saved too.
+        (a.base, a.dirty, a.behind) = (text, !a.fresh.is_empty(), Behind::of([path]));
         a.inline.clear();
         self.drafts.done(&before.unwrap_or_else(|| unfiled("assembly")));
         self.drafts.done(path);
@@ -748,7 +776,7 @@ impl Statics {
 
     /// The assembly as one STEP file, or its parts list for a spreadsheet.
     pub fn asm_export(&mut self, kind: &'static str, cx: &mut Context<Self>) {
-        if let Some(why) = self.asm_no_export() {
+        if let Some(why) = self.asm_no_export(cx) {
             return self.say(why, false, cx);
         }
         let Some(a) = &self.assembly else { return };
@@ -765,7 +793,11 @@ impl Statics {
         .detach();
     }
 
-    fn asm_no_export(&self) -> Option<&'static str> {
+    fn asm_no_export(&mut self, cx: &mut Context<Self>) -> Option<&'static str> {
+        // What was stopped is worked out first.
+        if self.fitting.is_none() && self.assembly.as_ref().is_some_and(|a| !a.solved) {
+            self.asm_work(cx);
+        }
         let Some(a) = &self.assembly else { return Some("There is no assembly on this page yet.") };
         if a.doc.parts.is_empty() {
             Some("Not saved: there is no part in the assembly yet.")
@@ -781,10 +813,14 @@ impl Statics {
     pub fn asm_export_to(&mut self, f: &Path, kind: &str, cx: &mut Context<Self>) {
         // The parts may have been written again while the dialog was open.
         self.asm_files(true, cx);
-        if let Some(why) = self.asm_no_export() {
+        if let Some(why) = self.asm_no_export(cx) {
             return self.say(why, false, cx);
         }
         let Some(a) = &self.assembly else { return };
+        if let Some(p) = part_at(&a.doc, &a.folder().unwrap_or_default(), f) {
+            let told = format!("Not saved: {p} is a part of this assembly, and this would write over it. Choose another name.");
+            return self.say(told, false, cx);
+        }
         let text = if kind == "csv" { Ok(csv(&rows(&a.doc, &a.shelf))) } else { step(&a.doc, &a.shelf) };
         let lost = a.stand.mates.iter().any(Result::is_err);
         match text.and_then(|t| statics::shop::replace(f, t.as_bytes()).map_err(|e| e.to_string())) {
@@ -800,7 +836,9 @@ impl Statics {
 
     /// Whether two parts are in each other, by the same check as for an assembly from another program.
     pub fn asm_clash(&mut self, cx: &mut Context<Self>) {
-        if let Some(why) = self.asm_no_export() {
+        // A part may have been written again since the last look of the clock.
+        self.asm_files(true, cx);
+        if let Some(why) = self.asm_no_export(cx) {
             return self.say(why.replacen("Not saved", "Not checked", 1), false, cx);
         }
         let Some(a) = &self.assembly else { return };
@@ -812,6 +850,9 @@ impl Statics {
             lines.extend(job.notes.iter().map(|n| (None, n.clone())));
             Ok::<_, String>(lines)
         }, move |s, found, cx| {
+            if s.asm_parts(true, cx) {
+                return s.say("No clash result: a part changed while it was checked. Check it again.", false, cx);
+            }
             if let Some(a) = s.assembly.as_mut().filter(|a| a.doc == of) {
                 a.clash = Some(found);
             }
@@ -848,10 +889,11 @@ impl Statics {
         let cell = |i: &Entity<Input>| div().flex().flex_1().min_w_0().items_center().h(px(28.)).px_2().rounded(px(8.)).bg(c(t.field)).child(i.clone());
         let named = |key: &str, name: &str| a.boxes.iter().find(|b| b.0 == key).map(|b| div().flex().items_center().gap_2().child(div().flex_none().w(px(84.)).text_size(px(scale::LABEL)).text_color(c(t.ink_2)).child(name.to_string())).child(cell(&b.1)));
         let small = |b: gpui::Stateful<Div>| b.h(px(26.)).px(px(10.)).text_size(px(scale::LABEL));
+        let waits = self.asm_waits(a);
         let parts = a.doc.parts.iter().enumerate().map(|(i, p)| {
             let on = a.at == Some(i);
             let wrong = a.shelf.get(&p.file).err().filter(|_| self.fitting.is_none());
-            let state = wrong.clone().unwrap_or_else(|| a.stand.words(i, p.fixed));
+            let state = wrong.clone().unwrap_or_else(|| if waits { "not worked out yet".into() } else { a.stand.words(i, p.fixed) });
             let dot = if on { c(t.accent) } else { palette::series(a.colour(i)) };
             let row = quarter_kit::reach(t, div().id(SharedString::from(format!("assembly-part {i}")))).debug_selector(move || format!("assembly-part {i}")).role(Role::ListItem).aria_label(SharedString::from(p.name.clone())).aria_selected(on)
                 .flex().items_center().gap_2().px_2().py_1().rounded(px(8.)).cursor_pointer()
@@ -929,7 +971,8 @@ impl Statics {
         let t = &self.theme;
         let words = |w: String| div().text_size(px(scale::LABEL)).text_color(c(t.ink_2)).line_height(relative(1.45)).child(w);
         let tint = |say: Say| match say { Say::Pass => (t.added_ink, t.added_bg), Say::Fail => (t.removed_ink, t.removed_bg), Say::NotChecked => (t.changed_ink, t.changed_bg) };
-        let (head, say) = a.verdict();
+        let waits = self.asm_waits(a);
+        let (head, say) = if waits { ("Not checked: not worked out yet".to_string(), Say::NotChecked) } else { a.verdict() };
         let (ink, bg) = tint(say);
         let list = rows(&a.doc, &a.shelf);
         let w = weight(&a.doc, &a.shelf);
@@ -961,7 +1004,7 @@ impl Statics {
                 .child(track)
                 .child(small_title(t, "Parts list")).child(div().debug_selector(|| "assembly-list".into()).flex().flex_col().children(table))
                 .child(match w.total { Some(m) => big("Mass", gram(m), false), None => big("Mass", format!("not known: {}", w.open.join(", ")), true) })
-                .children(w.centre.map(|p| big("Balance point, mm", p.map(|v| number((v * 100.).round() / 100.)).join(", "), false)))
+                .children(w.centre.filter(|_| !waits).map(|p| big("Balance point, mm", p.map(|v| number((v * 100.).round() / 100.)).join(", "), false)))
                 .child(small_title(t, "Clashes"))
                 .when(self.crossing.is_some(), |d| d.child(words("Checking for clashes…".into())))
                 .children(clash)
@@ -1147,6 +1190,204 @@ mod tests {
         cx.run_until_parked();
         of(&s, cx, |a| assert_eq!((a.doc.parts.len(), a.doc.mates.len(), a.stand.free[1]), (4, 4, 6)));
         assert!(s.read_with(cx, |s, cx| s.close_question(cx)).is_some_and(|q| q == "this assembly"));
+    }
+
+    /// An export does not write over a STEP file that the assembly is made of.
+    #[gpui::test]
+    fn an_export_over_one_of_its_own_parts_is_refused(cx: &mut gpui::TestAppContext) {
+        let dir = folder("own-part");
+        let (own, other) = (dir.join("base.step"), dir.join("whole.step"));
+        let base = quarter_model::Doc::read(SAMPLE_PARTS[0].1).unwrap();
+        let text = quarter_model::Engine::default().build(base, true).1.step_file.unwrap();
+        std::fs::write(&own, &text).unwrap();
+        std::fs::write(&other, "old").unwrap();
+        let (s, cx) = window(cx);
+        s.update(cx, |s, cx| s.asm_new(cx));
+        s.update(cx, |s, cx| s.asm_add(&own, cx));
+        cx.run_until_parked();
+        s.update(cx, |s, cx| s.asm_export_to(&dir.join(".").join("base.step"), "step", cx));
+        assert!(s.read_with(cx, |s, _| s.notice.as_ref().is_some_and(|n| !n.1 && n.0.contains("is a part of this assembly"))));
+        assert_eq!(std::fs::read_to_string(&own).unwrap(), text);
+        // Another file is written over, as the dialog asked.
+        s.update(cx, |s, cx| s.asm_export_to(&other, "step", cx));
+        assert!(std::fs::read_to_string(&other).unwrap().starts_with("ISO-10303-21"), "{:?}", s.read_with(cx, |s, _| s.notice.clone()));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A part that is still being added has no name and no place yet. Nothing writes it down so, and the window stays.
+    #[gpui::test]
+    fn a_part_that_is_still_being_added_is_not_saved_without_its_place(cx: &mut gpui::TestAppContext) {
+        let dir = folder("adding");
+        for (n, t) in &SAMPLE_PARTS[..2] {
+            std::fs::write(dir.join(n), t).unwrap();
+        }
+        let (file, block) = (dir.join("two.assy"), dir.join("block.part"));
+        let (s, cx) = window(cx);
+        s.update(cx, |s, cx| s.asm_new(cx));
+        s.update(cx, |s, cx| s.asm_add(&dir.join("base.part"), cx));
+        cx.run_until_parked();
+        let refused = |s: &Statics| s.notice.as_ref().is_some_and(|n| !n.1 && n.0.contains("a part is still being added, try again in a moment"));
+        s.update(cx, |s, cx| {
+            s.asm_add(&block, cx);
+            s.asm_save_to(&file, cx);
+            assert!(refused(s), "{:?}", s.notice);
+        });
+        assert!(!file.exists());
+        cx.run_until_parked();
+        s.update(cx, |s, cx| s.asm_save_to(&file, cx));
+        cx.run_until_parked();
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("name = \"Block\"") && !text.contains("New part") && of(&s, cx, |a| !a.dirty), "{text}");
+        // The same on the way out of the window: it does not close.
+        s.update(cx, |s, cx| {
+            s.asm_add(&block, cx);
+            s.save_unsaved(cx);
+            assert!(refused(s) && s.close_question(cx).is_some(), "{:?}", s.notice);
+        });
+        cx.run_until_parked();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+        // Stopped and then saved, the part gets its name and its place after the save, and that is still to be saved.
+        s.update(cx, |s, cx| {
+            s.asm_add(&block, cx);
+            s.fitting = None;
+            s.asm_save_to(&file, cx);
+            assert!(s.close_question(cx).is_some());
+        });
+        cx.run_until_parked();
+        of(&s, cx, |a| assert!(a.dirty && a.doc.parts.len() == 4 && a.doc.parts[3].name.starts_with("Block") && a.doc.parts[3].at[0] > 0., "{:?}", a.doc.parts));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Undo and redo go back to a part that had no name and no place yet: it gets them then, and is not saved without.
+    #[gpui::test]
+    fn undo_gives_a_part_that_was_being_added_its_name_and_place(cx: &mut gpui::TestAppContext) {
+        let dir = folder("undo-adding");
+        for (n, t) in &SAMPLE_PARTS[..2] {
+            std::fs::write(dir.join(n), t).unwrap();
+        }
+        let file = dir.join("two.assy");
+        let (s, cx) = window(cx);
+        s.update(cx, |s, cx| s.asm_new(cx));
+        s.update(cx, |s, cx| s.asm_add(&dir.join("base.part"), cx));
+        cx.run_until_parked();
+        let names = |a: &Assembling| a.doc.parts.iter().map(|p| p.name.clone()).collect::<Vec<_>>();
+        // The second press comes while the first part is still being added.
+        s.update(cx, |s, cx| {
+            s.asm_again(0, cx);
+            s.asm_again(0, cx);
+        });
+        cx.run_until_parked();
+        of(&s, cx, |a| assert_eq!(names(a), ["Base", "Base 2", "Base 3"]));
+        s.update(cx, |s, cx| {
+            s.asm_undo(true, cx);
+            s.asm_save_to(&file, cx);
+        });
+        assert!(!file.exists(), "it is being added again");
+        cx.run_until_parked();
+        of(&s, cx, |a| assert!(names(a) == ["Base", "Base 2"] && a.doc.parts[1].at[0] > 80., "{:?}", a.doc.parts));
+        // Undone while it is being added, and then done again.
+        s.update(cx, |s, cx| {
+            s.asm_add(&dir.join("block.part"), cx);
+            s.asm_undo(true, cx);
+        });
+        cx.run_until_parked();
+        of(&s, cx, |a| assert_eq!(names(a), ["Base", "Base 2"]));
+        s.update(cx, |s, cx| s.asm_undo(false, cx));
+        cx.run_until_parked();
+        of(&s, cx, |a| assert!(names(a) == ["Base", "Base 2", "Block"] && a.doc.parts[2].at[0] > a.doc.parts[1].at[0], "{:?}", a.doc.parts));
+        s.update(cx, |s, cx| s.asm_save_to(&file, cx));
+        cx.run_until_parked();
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("name = \"Block\"") && !text.contains("New part") && of(&s, cx, |a| !a.dirty), "{text}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A change whose working out was stopped: what was found before it is not told of it, and a check works it out first.
+    #[gpui::test]
+    fn what_was_stopped_has_no_verdict_and_no_clash_result(cx: &mut gpui::TestAppContext) {
+        let (s, cx) = window(cx);
+        s.update(cx, |s, cx| s.asm_sample(cx));
+        cx.run_until_parked();
+        let waits = |s: &Statics| s.asm_waits(s.assembly.as_ref().unwrap());
+        assert!(!s.read_with(cx, |s, _| waits(s)));
+        s.update(cx, |s, cx| {
+            s.asm_select(None, Some(6), cx);
+            s.asm_typed("by", "-3 mm", cx);
+            s.fitting = None;
+        });
+        cx.run_until_parked();
+        assert!(s.read_with(cx, |s, _| waits(s)));
+        s.update(cx, |s, cx| s.asm_clash(cx));
+        assert!(s.read_with(cx, |s, _| s.notice.as_ref().is_some_and(|n| n.0.starts_with("Not checked: the assembly is still being worked out"))));
+        cx.run_until_parked();
+        of(&s, cx, |a| assert!(a.clash.is_none() && a.stand.whole(), "{:?}", a.clash));
+        assert!(!s.read_with(cx, |s, _| waits(s)));
+    }
+
+    /// A clash check that runs while a part is saved again, or another assembly is opened, shows nothing: its Pass would be
+    /// of the parts before.
+    #[gpui::test]
+    fn a_clash_check_of_the_parts_before_is_dropped(cx: &mut gpui::TestAppContext) {
+        let dir = folder("crossing");
+        for (n, t) in &SAMPLE_PARTS[..2] {
+            std::fs::write(dir.join(n), t).unwrap();
+        }
+        let (s, cx) = window(cx);
+        s.update(cx, |s, cx| s.asm_new(cx));
+        for f in ["base.part", "block.part"] {
+            s.update(cx, |s, cx| s.asm_add(&dir.join(f), cx));
+            cx.run_until_parked();
+        }
+        let file = dir.join("two.assy");
+        s.update(cx, |s, cx| s.asm_save_to(&file, cx));
+        cx.run_until_parked();
+        let found = |a: &Assembling, say: Say| a.clash.as_ref().is_some_and(|c| c.as_ref().is_ok_and(|l| l.iter().any(|x| x.0 == Some(say))));
+        s.update(cx, |s, cx| s.asm_clash(cx));
+        cx.run_until_parked();
+        of(&s, cx, |a| assert!(found(a, Say::Pass) && !found(a, Say::Fail), "{:?}", a.clash));
+        // The base gets so long that it reaches into the block beside it. No part is moved by that, so the assembly says the same.
+        s.update(cx, |s, cx| {
+            s.asm_clash(cx);
+            std::fs::write(dir.join("base.part"), SAMPLE_PARTS[0].1.replace("long = \"80 mm\"", "long = \"300 mm\"")).unwrap();
+            s.asm_files(true, cx);
+        });
+        cx.run_until_parked();
+        of(&s, cx, |a| assert!(a.clash.is_none(), "the answer is of the base before: {:?}", a.clash));
+        s.update(cx, |s, cx| s.asm_clash(cx));
+        cx.run_until_parked();
+        of(&s, cx, |a| assert!(found(a, Say::Fail), "{:?}", a.clash));
+        // Written again just before a check, with no look of the clock in between: it is read first.
+        let long = std::fs::read_to_string(dir.join("base.part")).unwrap();
+        std::fs::write(dir.join("base.part"), SAMPLE_PARTS[0].1).unwrap();
+        s.update(cx, |s, cx| s.asm_files(true, cx));
+        cx.run_until_parked();
+        std::fs::write(dir.join("base.part"), &long).unwrap();
+        s.update(cx, |s, cx| s.asm_clash(cx));
+        cx.run_until_parked();
+        of(&s, cx, |a| assert!(a.clash.is_none(), "the answer is of the base before: {:?}", a.clash));
+        s.update(cx, |s, cx| s.asm_clash(cx));
+        cx.run_until_parked();
+        of(&s, cx, |a| assert!(found(a, Say::Fail), "{:?}", a.clash));
+        // And while a check runs that ends before the next look.
+        std::fs::write(dir.join("base.part"), SAMPLE_PARTS[0].1).unwrap();
+        s.update(cx, |s, cx| s.asm_files(true, cx));
+        cx.run_until_parked();
+        s.update(cx, |s, cx| {
+            s.asm_clash(cx);
+            assert!(s.crossing.is_some());
+            std::fs::write(dir.join("base.part"), &long).unwrap();
+        });
+        cx.run_until_parked();
+        of(&s, cx, |a| assert!(a.clash.is_none(), "the answer is of the base before: {:?}", a.clash));
+        assert!(s.read_with(cx, |s, _| s.notice.as_ref().is_some_and(|n| !n.1 && n.0.starts_with("No clash result"))));
+        // The same text, opened again while a check runs.
+        s.update(cx, |s, cx| {
+            s.asm_clash(cx);
+            s.asm_open(file.clone(), cx);
+        });
+        cx.run_until_parked();
+        of(&s, cx, |a| assert!(a.clash.is_none(), "{:?}", a.clash));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[gpui::test]

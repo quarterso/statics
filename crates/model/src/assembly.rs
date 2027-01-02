@@ -417,6 +417,12 @@ pub fn step(doc: &Assembly, shelf: &Shelf) -> Result<String, String> {
     quarter_solid::step::join(if doc.name.trim().is_empty() { "Assembly" } else { &doc.name }, &texts, &placed)
 }
 
+/// The part of the assembly whose own file lies at `out`, however the path is written. An export must not write over it.
+pub fn part_at<'a>(doc: &'a Assembly, folder: &std::path::Path, out: &std::path::Path) -> Option<&'a str> {
+    let out = out.canonicalize().ok()?;
+    doc.parts.iter().map(|p| p.file.as_str()).find(|f| folder.join(f).canonicalize().is_ok_and(|p| p == out))
+}
+
 /// Where a new part goes: on the ground, beside all that is there.
 pub fn beside(doc: &Assembly, shelf: &Shelf, new: &Loaded) -> V {
     let far = doc.parts.iter().filter_map(|p| Some(moved(&shelf.get(&p.file).ok()?.look, &Pose::new(p.at, p.turn)).high[0])).fold(f32::MIN, f32::max);

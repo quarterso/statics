@@ -66,6 +66,8 @@ pub struct Strain {
     pub title: String,
     file: Option<PathBuf>,
     stamp: crate::mass::Stamp,
+    /// The file was written again since: the answer is of the part before.
+    moved: bool,
     looked: Option<Arc<Looked>>,
     wrong: Option<String>,
     pub view: Entity<SolidView>,
@@ -135,7 +137,7 @@ impl Strain {
 
     /// Something was changed since the answer.
     fn late(&self, cx: &gpui::App) -> bool {
-        self.answer.as_ref().is_some_and(|a| a.text != self.text(cx))
+        self.answer.as_ref().is_some_and(|a| self.moved || a.text != self.text(cx))
     }
 
     /// Puts into the view what `look` says.
@@ -193,6 +195,7 @@ impl Statics {
         if self.stress.is_none() && let Some(f) = self.part_step() {
             return self.stress_open(&f, cx);
         }
+        self.stress_files(cx);
         self.page = Page::Stress;
         cx.notify();
     }
@@ -238,7 +241,7 @@ impl Statics {
         let boxes = BOXES.map(|(name, hint, start)| (name, self.stress_box(hint, start, cx))).to_vec();
         let steel = MATERIALS.iter().position(|m| m.name == "Steel S235").unwrap_or(0);
         let stamp = file.as_deref().and_then(crate::mass::stamp);
-        self.stress = Some(Strain { part, title, file, stamp, looked: None, wrong: None, view, tool: Tool::Hold, puts: vec![], material: steel, boxes, look: Look::Setup, bent: true, answer: None, read: None });
+        self.stress = Some(Strain { part, title, file, stamp, moved: false, looked: None, wrong: None, view, tool: Tool::Hold, puts: vec![], material: steel, boxes, look: Look::Setup, bent: true, answer: None, read: None });
         (self.page, self.notice) = (Page::Stress, None);
         self.stress_read(given, cx);
     }
@@ -263,7 +266,7 @@ impl Statics {
     fn stress_read(&mut self, given: Vec<(String, Given)>, cx: &mut Context<Self>) {
         let Some(s) = &mut self.stress else { return };
         (s.looked, s.answer, s.look, s.read) = (None, None, Look::Setup, None);
-        s.stamp = s.file.as_deref().and_then(crate::mass::stamp);
+        (s.stamp, s.moved) = (s.file.as_deref().and_then(crate::mass::stamp), false);
         let part = s.part.clone();
         work::run(self, |s| &mut s.straining, "Reading the part", cx, move |_: &Signal| partstress::part_of(&part, Path::new("")).and_then(|(n, b)| Looked::read(&n, &b)), move |s, out, cx| {
             let looked = match out {
@@ -350,6 +353,17 @@ impl Statics {
         cx.notify();
     }
 
+    /// Looks whether the file of the part was written again. A file that is gone has changed nothing.
+    pub fn stress_files(&mut self, cx: &mut Context<Self>) {
+        let Some(s) = &mut self.stress else { return };
+        let now = s.file.as_deref().and_then(crate::mass::stamp);
+        let moved = now.is_some() && now != s.stamp;
+        if moved != s.moved {
+            s.moved = moved;
+            cx.notify();
+        }
+    }
+
     pub fn stress_solve(&mut self, cx: &mut Context<Self>) {
         let Some(s) = &self.stress else { return };
         if s.looked.is_none() {
@@ -428,6 +442,7 @@ impl Statics {
     }
 
     pub fn stress_save_to(&mut self, report: bool, f: PathBuf, cx: &mut Context<Self>) {
+        self.stress_files(cx);
         if report && let Some(why) = self.stress_no_report(cx) {
             return self.say(why, false, cx);
         }
@@ -681,6 +696,12 @@ mod tests {
         cx.run_until_parked();
         let page = std::fs::read_to_string(&out).expect("the report was written");
         assert!(page.contains("hold = hole x 38 68") && page.contains("force 0 0 -1000 N") && page.contains("image/png"));
+        // The file is written again: the result is of the part before, and no report is made of it.
+        std::fs::write(&file, [statics::sample::L_BRACKET, &b"\n"[..]].concat()).unwrap();
+        s.update(cx, |s, cx| s.stress_save_to(true, dir.join("before.html"), cx));
+        cx.run_until_parked();
+        assert!(s.read_with(cx, |s, cx| s.stress.as_ref().unwrap().late(cx) && s.notice.as_ref().is_some_and(|n| n.0.contains("Press Solve first"))));
+        assert!(!dir.join("before.html").exists());
         // The setup is a page that Statics opens again.
         let setup = dir.join("setup.partstress");
         s.update(cx, |s, cx| s.stress_save_to(false, setup.clone(), cx));
